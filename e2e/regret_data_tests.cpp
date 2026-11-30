@@ -272,6 +272,57 @@ void test_saved_busy_items(const std::filesystem::path& data) {
     CHECK(!(loaded.get(timer)->flags & 0x1000));
 }
 
+// Wall guns saved firing (status 0x1000, their loop in event 0x20: No
+// Remorse issue #41): one of each class, put by the player, gets its loop
+// started again on load, the MLGUN saved on a shot frame (4) from its rest
+// frame (0). Damaged ones (LAZER frame 5, DUCK 5, SCIGUN 10, MLGUN 10) stay
+// silent with their frame. One gun a game: side by side, they shoot each
+// other down (their event 0x06 ends their loop).
+void test_wall_guns_after_load(const std::filesystem::path& data) {
+    struct Gun {
+        std::uint16_t shape;
+        std::uint8_t frame;
+        bool live;
+    };
+    static constexpr Gun kGuns[] = {
+        {0x19B, 1, true},  {0x19C, 0, true},  {0x196, 4, true},  {0x19A, 4, true},  {0x5BC, 0, true},
+        {0x5E3, 6, true},  {0x5F1, 0, true},  {0x5F2, 0, true},  {0x5F3, 0, true},  {0x5F4, 0, true},
+        {0x617, 0, true},  {0x618, 0, true},  {0x61D, 4, true},  {0x61E, 1, true},  {0x19C, 5, false},
+        {0x196, 5, false}, {0x5BC, 10, false}, {0x61D, 10, false},
+    };
+    for (const Gun& g : kGuns) {
+        Game game(data, saves_dir());
+        game.new_game(0);
+        game.update(kFrameUs);
+        World& w = game.world();
+        const Item* player = w.get(1);
+        CHECK(player != nullptr);
+        if (!player) return;
+        const ObjId id = w.create(g.shape, g.frame);
+        CHECK(id != 0);
+        if (!id) return;
+        w.pop_to_coords(player->x + 160, player->y - 160, player->z);
+        w.get(id)->flags |= 0x1000;
+        game.save_game(LoadScreen::kNames);
+        game.load_save_file(saves_dir() / ("SAVEGAME." + std::to_string(LoadScreen::kNames)));
+        World& loaded = game.world();
+        const std::uint16_t rest = loaded.get(id) ? loaded.get(id)->frame : 0xFFFF;
+        for (int f = 0; f < 30; ++f) game.update(kFrameUs);
+        const Item* gun = loaded.get(id);
+        CHECK(gun != nullptr);
+        if (!gun) continue;
+        int runs = 0;
+        game.kernel().for_each_process([&](const Process& p) { runs += p.owner() == id; });
+        std::printf("wall guns after load: %s saved at frame %u, loaded at %u, now %u, status 0x%04X, %d processes\n",
+                    game.machine().usecode().class_name(g.shape).c_str(), g.frame, rest, gun->frame, gun->flags, runs);
+        CHECK((gun->flags & kItemFastArea) != 0);
+        if (g.live) CHECK(runs >= 1 && (gun->flags & 0x1000));
+        else CHECK(runs == 0 && gun->frame == g.frame);
+        if (g.shape == 0x61D && g.live) CHECK(rest == 0);
+        CHECK(game.machine().faults().empty());
+    }
+}
+
 // The autosave of the right code (port addition) waits for the end of the
 // KEYPAD script: taken when the keypad closed, it held the keypad's busy
 // bit (0x1000) and a door not yet opened, so once loaded the keypad was
@@ -1520,6 +1571,10 @@ int main(int argc, char** argv) {
     for (int i = 2; i + 1 < argc; ++i) {
         if (std::string(argv[i]) == "--png") g_png_dir = argv[++i];
     }
+    if (argc > 2 && std::string(argv[2]) == "--wall-guns") {
+        test_wall_guns_after_load(data);
+        return failures == 0 ? 0 : 1;
+    }
     try {
         test_detection(data);
         test_online_texts_fit(data);
@@ -1527,6 +1582,7 @@ int main(int argc, char** argv) {
         test_tables(data);
         test_new_game(data);
         test_saved_busy_items(data);
+        test_wall_guns_after_load(data);
         test_keypad_autosave(data);
         test_movie_shows_status_bar(data);
         test_shot_floor_mine(data);

@@ -724,19 +724,39 @@ void Game::load_save_file(const std::filesystem::path& path) {
     //   is clear; its leaveFastArea clears it. Saved moving, the lasers stood
     //   still after a load (No Remorse issue #41). The bit is cleared: the
     //   fast area rebuilt below starts them.
-    // - A wall gun (LAZERNS, LAZEREW, the same in both games) fires in its
-    //   event 0x20, a loop that sets the bit and returns at once if it is
-    //   already set; equip (a TRIGGER) starts it, equip 0 or leaveFastArea
-    //   stop it and clear the bit. Saved firing, it never fired again (No
-    //   Remorse issue #41). The bit is cleared and the loop started again in
-    //   the rebuilt fast area (a run started by equip above 1 would have
-    //   stopped after 30 ticks; that stop is lost). Only the guns of frames
-    //   0..3: a damaged one (frame 4 and above, which equip ignores) keeps
-    //   the bit with no loop in No Remorse's original saves. No Regret's
-    //   other wall guns (DUCK_*, SCIGUN*, MBGUN*, FRGUN*, MGUN*, MLGUN*) have
-    //   the same loop but other damaged frames: not here yet.
+    // - A wall gun fires in its event 0x20, a loop that sets the bit and
+    //   returns at once if it is already set; equip (a TRIGGER) starts it,
+    //   equip 0 or leaveFastArea stop it and clear the bit. Saved firing, it
+    //   never fired again (No Remorse issue #41). The bit is cleared and the
+    //   loop started again in the rebuilt fast area. Only the guns that are
+    //   not damaged (kWallGuns): the scripts that damage a gun clear the bit
+    //   themselves, except No Remorse's LAZER*, which keep it with no loop
+    //   in No Remorse's original saves (SAVEGAME.13: 3573 and 8014, frame 6),
+    //   and the loop would make a damaged gun fire again. The classes:
+    //   . LAZERNS, LAZEREW (both games): damaged from frame 4 (equip ignores
+    //     it). A run started by equip above 1 would have stopped after 30
+    //     ticks; that stop, a process too, is lost.
+    //   . DUCK_NS, DUCK_EW: raised by equip through frames 0..4, damaged
+    //     frame 5 (event 0x06).
+    //   . SCIGUN*, MBGUN*, FRGUN*, MGUN*: open (frames 0..8) and close at
+    //     each shot, from frame 0 whatever the saved one; status bit 4 (equip
+    //     0 or 1) ends the loop after the shot and stays saved. Damaged
+    //     frame 10 (event 0x06).
+    //   . MLGUN*: rest frames 0..2, shot frames 3-4, 5-6, 7-8 (one pair each
+    //     rest frame), damaged 9..11 (event 0x06). The loop takes the frame
+    //     it starts on for the rest frame: one saved mid-shot gets its rest
+    //     frame back first, as its leaveFastArea (MLGUNNS 0x027A) gives it.
     // Not here: FFFLOOR / FFFLOOR2 (bit 0x1000 is the floor's lasting
     // state) and ELEVAT (a ride also holds the items on the platform).
+    struct WallGun {
+        const char* cls;
+        std::uint16_t damaged;  // first damaged frame
+    };
+    static constexpr WallGun kWallGuns[] = {
+        {"LAZERNS", 4},   {"LAZEREW", 4},   {"DUCK_NS", 5},  {"DUCK_EW", 5},  {"SCIGUNNS", 10},
+        {"SCIGUNEW", 10}, {"MBGUNNS", 10},  {"MBGUNEW", 10}, {"FRGUNNS", 10}, {"FRGUNEW", 10},
+        {"MGUNNS", 10},   {"MGUNEW", 10},   {"MLGUNNS", 9},  {"MLGUNEW", 9},
+    };
     const UsecodeFile& usecode = machine_->usecode();
     std::vector<std::pair<ObjId, std::uint16_t>> restarts;
     std::vector<ObjId> hovers;
@@ -745,10 +765,15 @@ void Game::load_save_file(const std::filesystem::path& path) {
         if (!(i.flags & 0x1000) || i.parent || !usecode.has_class(i.shape)) return;
         const std::string cls = usecode.class_name(i.shape);
         const bool laser = cls == "BLASERNS" || cls == "BLASEREW" || cls == "BLASER1";
-        const bool wall_gun = (cls == "LAZERNS" || cls == "LAZEREW") && i.frame < 4;
+        const bool wall_gun = std::any_of(std::begin(kWallGuns), std::end(kWallGuns), [&](const WallGun& g) {
+            return cls == g.cls && i.frame < g.damaged;
+        });
         if (cls == "WATCHNS" || cls == "WATCHEW" || cls == "KEYPADNS" || cls == "KEYPADEW" || laser || wall_gun) {
             if (Item* busy = world_->get(i.id)) busy->flags &= static_cast<std::uint16_t>(~0x1000);
             if (wall_gun) wall_guns.push_back(i.id);
+            if (wall_gun && (cls == "MLGUNNS" || cls == "MLGUNEW") && i.frame > 2) {
+                if (Item* gun = world_->get(i.id)) world_->set_frame(*gun, static_cast<std::uint16_t>((i.frame - 3) / 2));
+            }
         } else if (cls == "TIMER") {
             restarts.emplace_back(i.id, std::uint16_t{0x20});
         } else if (cls == "ROLLB_NS" || cls == "ROLLB_EW") {
