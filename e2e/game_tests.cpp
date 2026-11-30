@@ -7510,6 +7510,39 @@ void test_weasel_buys_ammo_after_spent_clips(const std::filesystem::path& data) 
     CHECK(refused == 0);
 }
 
+// No Remorse issue #45 (and the same game's No Remorse issue #41 save,
+// mission 12): 48 items of map 19's cell (56,26), mission 10, were in the table but in no cell chain,
+// cut at a load by a stale NPC id at the chain's head. They survived every
+// map change since; in mission 13 (map 25) their glob egg 0xA51 kept
+// expanding, walls of map 19 closing the corridor, and the rest was drawn.
+// Loading drops them and the glob items of that egg: no item on the map out
+// of a cell, no glob 0xA51 wall, and the corridor's own items stay.
+void test_unreachable_items_dropped(const std::filesystem::path& data) {
+    for (const char* save : {"issue45-salle-generateurs-murs-mission13.sav", "issue41-laser-bleu-devant-porte.sav"}) {
+        Game game(data, test_saves(data));
+        game.load_save_file(test_saves(data) / save);
+        World& w = game.world();
+        for (int f = 0; f < 60; ++f) game.update(kFrameUs);
+        int unreachable = 0, eggs = 0, walls = 0;
+        w.for_each([&](const Item& i) {
+            if (i.shape == 0x10 && i.quality == 0xA51) ++eggs;
+            if (i.shape == 0x23B && i.x == 28687 && i.y == 13343 && i.z == 112) ++walls;
+            if (is_npc_id(i.id) || i.parent || i.off_map || (i.flags & (kItemContained | kItemEthereal))) return;
+            const int cx = (i.x & 0xFFFF) >> World::kCellShift, cy = (i.y & 0xFFFF) >> World::kCellShift;
+            if (cx >= World::kGridSize || cy >= World::kGridSize) return;
+            const auto c = w.cell(cx, cy);
+            unreachable += std::find(c.begin(), c.end(), i.id) == c.end();
+        });
+        const std::size_t kept = w.cell(56, 26).size();
+        std::printf("unreachable items: %s (map %d), %d out of a cell, %d egg 0xA51, %d of its walls, %zu items in cell "
+                    "(56,26)\n",
+                    save, w.current_map(), unreachable, eggs, walls, kept);
+        CHECK(unreachable == 0 && eggs == 0 && walls == 0);
+        CHECK(w.current_map() != 25 || kept >= 20);  // map 24 has nothing there
+        CHECK(game.machine().faults().empty());
+    }
+}
+
 // Glass debris (GameConfig::glass_debris) on the glass walls of MISSION 6:
 // a bullet breaks wall 4261 (GLASS_EW) and its pile's pieces fly west, the
 // way the shot went, and come to rest scattered there, the pile in their
@@ -7707,6 +7740,10 @@ int run_tests(int argc, char** argv) {
     }
     if (argc > 2 && std::string(argv[2]) == "--rolling-barrel") {
         test_rolling_barrel_trail(data);
+        return failures ? 1 : 0;
+    }
+    if (argc > 2 && std::string(argv[2]) == "--unreachable-items") {
+        test_unreachable_items_dropped(data);
         return failures ? 1 : 0;
     }
     if (argc > 2 && std::string(argv[2]) == "--glass-debris") {
@@ -7930,6 +7967,7 @@ int run_tests(int argc, char** argv) {
     test_rolling_barrel_trail(data);
     test_stacked_barrel_leak(data);
     test_glass_debris(data);
+    test_unreachable_items_dropped(data);
     test_mines(data);
     test_station_pads(data);
     test_turrets(data);
