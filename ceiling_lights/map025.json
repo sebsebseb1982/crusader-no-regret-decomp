@@ -1,0 +1,157 @@
+{
+ "map": 25,
+ "note": "The rebel base between the missions (no mission egg). Maps 26 and 27 are variants of it with the same plan.",
+ "rooms": [
+  {
+   "id": "C2",
+   "name": "Base rebelle",
+   "floor_z": 0,
+   "ceiling": 96,
+   "area": 9704,
+   "bbox": [
+    31744,
+    31744,
+    35776,
+    34752
+   ],
+   "centre": [
+    33594,
+    33382
+   ],
+   "walled": 0.99,
+   "liquid": 0.0,
+   "kind": "warm",
+   "lights": [
+    [
+     32400,
+     32496,
+     160,
+     0,
+     "neon"
+    ],
+    [
+     33744,
+     32496,
+     160,
+     0,
+     "sodium"
+    ],
+    [
+     35088,
+     32944,
+     160,
+     0,
+     "warm"
+    ],
+    [
+     32700,
+     33290,
+     160,
+     0,
+     "warm"
+    ],
+    [
+     34100,
+     33290,
+     160,
+     0,
+     "warm"
+    ],
+    [
+     32400,
+     34032,
+     160,
+     0,
+     "sodium"
+    ],
+    [
+     33744,
+     34100,
+     160,
+     0,
+     "sodium"
+    ],
+    [
+     34450,
+     34300,
+     160,
+     0,
+     "warm"
+    ],
+    [
+     35088,
+     34000,
+     160,
+     0,
+     "neon"
+    ]
+   ],
+   "note": "One stretch for the planner (its rooms open onto each other): control room (NW), generator and stores (N), dormitory (NE), hall (centre), long room with the crates (S), corridor and workshop (SE). Each lamp its kind."
+  },
+  {
+   "id": "C1",
+   "name": "Salle du tram",
+   "floor_z": 0,
+   "ceiling": 96,
+   "area": 8756,
+   "bbox": [
+    5120,
+    9216,
+    8128,
+    12224
+   ],
+   "centre": [
+    6617,
+    10718
+   ],
+   "walled": 1.0,
+   "liquid": 0.0,
+   "kind": "warm",
+   "lights": [
+    [
+     5872,
+     9968,
+     160
+    ],
+    [
+     7376,
+     9968,
+     160
+    ],
+    [
+     5872,
+     11472,
+     160
+    ],
+    [
+     7376,
+     11472,
+     160
+    ]
+   ],
+   "note": "Away from the base, with a TRAMFLOR and a SPANEL: maybe a tram stop."
+  },
+  {
+   "id": "C3",
+   "name": "Placard, recoin",
+   "floor_z": 0,
+   "ceiling": 96,
+   "area": 92,
+   "bbox": [
+    35456,
+    34432,
+    35776,
+    34752
+   ],
+   "centre": [
+    35613,
+    34604
+   ],
+   "walled": 0.69,
+   "liquid": 0.0,
+   "kind": "warm",
+   "lights": [],
+   "skip": "small"
+  }
+ ]
+}
