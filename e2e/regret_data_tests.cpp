@@ -29,6 +29,7 @@
 #include "engine/usecode/usecode_file.hpp"
 #include "engine/usecode/world_intrinsics.hpp"
 #include "engine/world/actor_anim.hpp"
+#include "engine/world/activity.hpp"
 #include "engine/world/collision.hpp"
 #include "engine/world/inventory.hpp"
 #include "engine/world/ceiling_lights.hpp"
@@ -321,6 +322,133 @@ void test_wall_guns_after_load(const std::filesystem::path& data) {
         if (g.shape == 0x61D && g.live) CHECK(rest == 0);
         CHECK(game.machine().faults().empty());
     }
+}
+
+// Issue #6, the golden spider mine (item 0x11E, CRU_MINE): its event 0x20
+// makes the crawler 0x65, which runs at an NPC in sight. Before each step it
+// waits while getRangeIfVisible(target, target) is not 0; the port answered
+// the distance to the NPC's raised top (5 for some shapes) instead of 0, as
+// it took a sweep that meets nothing for a sight: the crawler never moved.
+// And saved on its way, it stood still after a load, its loop dropped.
+void test_spider_mine(const std::filesystem::path& data) {
+    Game game(data, saves_dir());
+    game.new_game(0);
+    for (int i = 0; i < 300 && game.in_movie(); ++i) game.update(kFrameUs);
+    World& w = game.world();
+    // No item sees itself.
+    int self_seen = 0;
+    w.for_each([&](const Item& i) {
+        if (is_npc_id(i.id) && !i.off_map && !i.parent && range_if_visible(w, i.id, i.id) != 0) ++self_seen;
+    });
+    CHECK(self_seen == 0);
+    // A crawler and an NPC in its sight, the player out of the way.
+    const Item* player = w.get(1);
+    ObjId npc = 0;
+    w.for_each([&](const Item& i) {
+        if (!npc && is_npc_id(i.id) && i.id != 1 && !i.off_map && !i.parent && !w.is_dead(i.id)) npc = i.id;
+    });
+    CHECK(npc != 0);
+    if (!npc || !player) return;
+    const World::Point at{player->x, player->y, player->z};
+    const ObjId probe = w.create(0x65, 0);
+    w.pop_to_coords(at.x, at.y, at.z);
+    bool placed = false;
+    int place_dir = 0, place_distance = 0;
+    for (int dir = 0; dir < 16 && !placed; dir += 2) {
+        for (int distance = 480; distance >= 320 && !placed; distance -= 32) {
+            w.move_item(probe, at.x + kDirectionDx[dir] * 160, at.y + kDirectionDy[dir] * 160, at.z);
+            w.move_item(npc, at.x + kDirectionDx[dir] * distance, at.y + kDirectionDy[dir] * distance, at.z);
+            placed = range_if_visible(w, probe, npc) != 0;
+            place_dir = dir;
+            place_distance = distance;
+        }
+    }
+    w.destroy(probe);
+    CHECK(placed);
+    if (!placed) return;
+    w.move_item(1, at.x - kDirectionDx[place_dir] * 160, at.y - kDirectionDy[place_dir] * 160, at.z);
+    const ObjId mine = w.create(0x11E, 0);
+    w.pop_to_coords(at.x + kDirectionDx[place_dir] * 160, at.y + kDirectionDy[place_dir] * 160, at.z);
+    const std::uint8_t args[] = {static_cast<std::uint8_t>(mine), static_cast<std::uint8_t>(mine >> 8)};
+    CHECK(w.hooks().call_class_event && w.hooks().call_class_event("CRU_MINE", 0x20, mine, args));
+    const auto crawler = [&] {
+        const Item* found = nullptr;
+        w.for_each([&](const Item& i) {
+            if (i.shape == 0x65 && !i.parent && (i.flags & 0x80)) found = &i;
+        });
+        return found;
+    };
+    const auto gap = [&](const Item* c) {
+        const Item* target = w.get(npc);
+        return c && target ? std::max(std::abs(c->x - target->x), std::abs(c->y - target->y)) : 0;
+    };
+    const int start_gap = gap(crawler());
+    CHECK(start_gap != 0);
+    // Its first search, then a few steps.
+    int moved_gap = start_gap;
+    for (int f = 0; f < 600 && crawler() && moved_gap > start_gap - 48; ++f) {
+        game.update(kFrameUs);
+        moved_gap = gap(crawler());
+    }
+    std::printf("spider mine: NPC %u (shape %X) at dir %d, %d away; crawler %d -> %d from it\n", npc,
+                w.get(npc)->shape, place_dir, place_distance, start_gap, moved_gap);
+    CHECK(crawler() && moved_gap <= start_gap - 48);
+    if (!crawler()) return;
+    game.save_game(LoadScreen::kNames);
+    game.load_save_file(saves_dir() / ("SAVEGAME." + std::to_string(LoadScreen::kNames)));
+    World& loaded = game.world();
+    const auto loaded_crawler = [&] {
+        const Item* found = nullptr;
+        loaded.for_each([&](const Item& i) {
+            if (i.shape == 0x65 && !i.parent && (i.flags & 0x80)) found = &i;
+        });
+        return found;
+    };
+    const Item* c = loaded_crawler();
+    CHECK(c != nullptr);
+    const int saved_gap = c && loaded.get(npc) ? std::max(std::abs(c->x - loaded.get(npc)->x), std::abs(c->y - loaded.get(npc)->y)) : 0;
+    int after_gap = saved_gap;
+    for (int f = 0; f < 600 && loaded_crawler(); ++f) {
+        game.update(kFrameUs);
+        const Item* now = loaded_crawler();
+        if (now && loaded.get(npc))
+            after_gap = std::max(std::abs(now->x - loaded.get(npc)->x), std::abs(now->y - loaded.get(npc)->y));
+    }
+    std::printf("spider mine after load: %d from the NPC, then %d, crawler %s\n", saved_gap, after_gap,
+                loaded_crawler() ? "still there" : "exploded");
+    CHECK(!loaded_crawler() || after_gap < saved_gap - 48);
+    CHECK(game.machine().faults().empty());
+
+    // The spider bomb (0x560, CRU_SPID): its crawler 0x584 heads where the
+    // kneeling player faces, and goes on after a load.
+    const Item* p = loaded.get(1);
+    const ObjId bomb = loaded.create(0x560, 0);
+    loaded.pop_to_coords(p->x + kDirectionDx[place_dir] * 64, p->y + kDirectionDy[place_dir] * 64, p->z);
+    loaded.npc_record(1)[npc::kDirection] = static_cast<std::uint8_t>(place_dir);
+    set_kneeling(loaded, 1, true);
+    const std::uint8_t bomb_args[] = {static_cast<std::uint8_t>(bomb), static_cast<std::uint8_t>(bomb >> 8)};
+    CHECK(loaded.hooks().call_class_event("CRU_SPID", 0x20, bomb, bomb_args));
+    const auto bomb_crawler = [&game]() -> World::Point {
+        World::Point at{-1, -1, -1};
+        game.world().for_each([&](const Item& i) {
+            if (i.shape == 0x584 && !i.parent && (i.flags & 0x80)) at = {i.x, i.y, i.z};
+        });
+        return at;
+    };
+    for (int f = 0; f < 30; ++f) game.update(kFrameUs);
+    const World::Point before_save = bomb_crawler();
+    game.save_game(LoadScreen::kNames);
+    game.load_save_file(saves_dir() / ("SAVEGAME." + std::to_string(LoadScreen::kNames)));
+    const World::Point loaded_at = bomb_crawler();
+    for (int f = 0; f < 30; ++f) game.update(kFrameUs);
+    const World::Point later = bomb_crawler();
+    std::printf("spider bomb after load: (%d, %d) saved, (%d, %d) loaded, (%d, %d) 30 frames later\n", before_save.x,
+                before_save.y, loaded_at.x, loaded_at.y, later.x, later.y);
+    // Loaded where it was saved, give or take the step the new loop takes
+    // at once.
+    CHECK(before_save.x >= 0 && std::abs(loaded_at.x - before_save.x) <= 8 && std::abs(loaded_at.y - before_save.y) <= 8);
+    CHECK(later.x >= 0 && (later.x != loaded_at.x || later.y != loaded_at.y));
+    CHECK(game.machine().faults().empty());
 }
 
 // The autosave of the right code (port addition) waits for the end of the
@@ -1571,6 +1699,10 @@ int main(int argc, char** argv) {
     for (int i = 2; i + 1 < argc; ++i) {
         if (std::string(argv[i]) == "--png") g_png_dir = argv[++i];
     }
+    if (argc > 2 && std::string(argv[2]) == "--spider-mine") {
+        test_spider_mine(data);
+        return failures == 0 ? 0 : 1;
+    }
     if (argc > 2 && std::string(argv[2]) == "--wall-guns") {
         test_wall_guns_after_load(data);
         return failures == 0 ? 0 : 1;
@@ -1583,6 +1715,7 @@ int main(int argc, char** argv) {
         test_new_game(data);
         test_saved_busy_items(data);
         test_wall_guns_after_load(data);
+        test_spider_mine(data);
         test_keypad_autosave(data);
         test_movie_shows_status_bar(data);
         test_shot_floor_mine(data);

@@ -848,6 +848,40 @@ void Game::load_save_file(const std::filesystem::path& path) {
             if (gun && (gun->flags & kItemFastArea)) world_->hooks().start_event(id, 0x20);
         }
     }
+    // A spider let loose runs in its thrower's event 0x20, a loop whose
+    // process the load drops: saved on its way, it stood still for good
+    // (issue #6). The golden spider mine (CRU_MINE, item 0x11E) becomes
+    // the crawler 0x65, which looks for an NPC in sight and runs at it; the
+    // spider bomb (CRU_SPID, 0x560) becomes 0x584, steered by the kneeling
+    // player. Both crawlers get status 0x80 from that loop, the only usecode
+    // that makes them. The crawler turns back into the item the loop starts
+    // from, which makes a new crawler at the same place: the chase or the
+    // course starts again from scratch (the mine's 400 steps, the bomb's 500
+    // and its course of the moment are lost) and the release sound (91)
+    // plays again. Not handled: a mine still in flight (the end of use(),
+    // lost too), lying as the item 0x11E or 0x560 as any other on the floor.
+    struct Spider {
+        std::uint16_t crawler, item;
+        const char* cls;
+    };
+    static constexpr Spider kSpiders[] = {{0x065, 0x11E, "CRU_MINE"}, {0x584, 0x560, "CRU_SPID"}};
+    if (!world_->remorse() && world_->hooks().call_class_event) {
+        std::vector<std::pair<ObjId, const Spider*>> spiders;
+        world_->for_each([&](const Item& i) {
+            if (i.parent || !(i.flags & 0x80)) return;
+            for (const Spider& s : kSpiders) {
+                if (i.shape == s.crawler) spiders.emplace_back(i.id, &s);
+            }
+        });
+        for (const auto& [id, spider] : spiders) {
+            Item* crawler = world_->get(id);
+            if (!crawler) continue;
+            world_->set_shape(*crawler, spider->item);
+            world_->set_frame(*crawler, 0);
+            const std::uint8_t args[] = {static_cast<std::uint8_t>(id), static_cast<std::uint8_t>(id >> 8)};
+            world_->hooks().call_class_event(spider->cls, 0x20, id, args);
+        }
+    }
     // An NPC saved while its death played (dead, last action 0x12 or 0x14,
     // short of the action's last frame): without its animation process it
     // would stay as it was, often still standing, and never become a body
