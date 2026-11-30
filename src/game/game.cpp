@@ -718,16 +718,37 @@ void Game::load_save_file(const std::filesystem::path& path) {
     //   platform on the acid stopped for good after a load (No Remorse issue
     //   #33; same code in No Regret). The loop starts again towards the
     //   waypoint in QHi's low nibble, the one the platform was heading for.
+    // - A moving laser (No Remorse: BLASERNS, BLASEREW, moved by BLASER fn
+    //   0x20, which sets the bit on each laser of the group, QLo; BLASER1,
+    //   its own fn 0x20) is started by its enterFastArea only while the bit
+    //   is clear; its leaveFastArea clears it. Saved moving, the lasers stood
+    //   still after a load (No Remorse issue #41). The bit is cleared: the
+    //   fast area rebuilt below starts them.
+    // - A wall gun (LAZERNS, LAZEREW, the same in both games) fires in its
+    //   event 0x20, a loop that sets the bit and returns at once if it is
+    //   already set; equip (a TRIGGER) starts it, equip 0 or leaveFastArea
+    //   stop it and clear the bit. Saved firing, it never fired again (No
+    //   Remorse issue #41). The bit is cleared and the loop started again in
+    //   the rebuilt fast area (a run started by equip above 1 would have
+    //   stopped after 30 ticks; that stop is lost). Only the guns of frames
+    //   0..3: a damaged one (frame 4 and above, which equip ignores) keeps
+    //   the bit with no loop in No Remorse's original saves. No Regret's
+    //   other wall guns (DUCK_*, SCIGUN*, MBGUN*, FRGUN*, MGUN*, MLGUN*) have
+    //   the same loop but other damaged frames: not here yet.
     // Not here: FFFLOOR / FFFLOOR2 (bit 0x1000 is the floor's lasting
     // state) and ELEVAT (a ride also holds the items on the platform).
     const UsecodeFile& usecode = machine_->usecode();
     std::vector<std::pair<ObjId, std::uint16_t>> restarts;
     std::vector<ObjId> hovers;
+    std::vector<ObjId> wall_guns;
     world_->for_each([&](const Item& i) {
         if (!(i.flags & 0x1000) || i.parent || !usecode.has_class(i.shape)) return;
         const std::string cls = usecode.class_name(i.shape);
-        if (cls == "WATCHNS" || cls == "WATCHEW" || cls == "KEYPADNS" || cls == "KEYPADEW") {
+        const bool laser = cls == "BLASERNS" || cls == "BLASEREW" || cls == "BLASER1";
+        const bool wall_gun = (cls == "LAZERNS" || cls == "LAZEREW") && i.frame < 4;
+        if (cls == "WATCHNS" || cls == "WATCHEW" || cls == "KEYPADNS" || cls == "KEYPADEW" || laser || wall_gun) {
             if (Item* busy = world_->get(i.id)) busy->flags &= static_cast<std::uint16_t>(~0x1000);
+            if (wall_gun) wall_guns.push_back(i.id);
         } else if (cls == "TIMER") {
             restarts.emplace_back(i.id, std::uint16_t{0x20});
         } else if (cls == "ROLLB_NS" || cls == "ROLLB_EW") {
@@ -773,6 +794,12 @@ void Game::load_save_file(const std::filesystem::path& path) {
     restoring_fast_area_ = true;
     world_->set_camera(player->x, player->y, player->z);
     restoring_fast_area_ = false;
+    if (world_->hooks().start_event) {
+        for (ObjId id : wall_guns) {
+            const Item* gun = world_->get(id);
+            if (gun && (gun->flags & kItemFastArea)) world_->hooks().start_event(id, 0x20);
+        }
+    }
     // An NPC saved while its death played (dead, last action 0x12 or 0x14,
     // short of the action's last frame): without its animation process it
     // would stay as it was, often still standing, and never become a body
