@@ -31,6 +31,8 @@ enum PadActionId : int {
     kPadForward, kPadBackward, kPadTurnLeft, kPadTurnRight,
     // Port addition: L, the Silencer's lamp with the 3D lighting (GameConfig::flashlight).
     kPadFlashlight,
+    // B, the detpacs set off (No Remorse issue #44).
+    kPadDetonate,
     kPadActionCount,
 };
 
@@ -61,6 +63,7 @@ constexpr std::array<PadAction, kPadActionCount> kPadActions = {{
     {"TURN LEFT", 0x4B, true, 0},
     {"TURN RIGHT", 0x4D, true, 0},
     {"FLASHLIGHT", 0x26, false, 'l'},
+    {"DETONATE BOMB", 0x30, false, 'b'},
 }};
 
 // The inputs of the controller, in the order of PadSettings::buttons: the
@@ -108,12 +111,12 @@ struct PadSettings {
         b[kPadY] = kPadNextWeapon;
         b[kPadLeftBumper] = kPadRollLeft;
         b[kPadRightBumper] = kPadRollRight;
-        b[kPadLeftTrigger] = kPadFlashlight;
+        b[kPadLeftTrigger] = kPadDetonate;
         b[kPadRightTrigger] = kPadFire;
         b[kPadLeftStick] = kPadRun;
         b[kPadRightStick] = kPadCrouch;
         b[kPadStart] = kPadMenu;
-        b[kPadBack] = kPadNone;
+        b[kPadBack] = kPadFlashlight;
         // Left stick: forward / backward, step aside left / right. Right stick
         // left / right turn (so it no longer moves the mouse sideways), up / down
         // keep the aim; the d-pad uses the inventory and the medkit.
