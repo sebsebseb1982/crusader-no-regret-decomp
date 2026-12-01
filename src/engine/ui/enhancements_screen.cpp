@@ -89,7 +89,8 @@ std::string quality_label(int quality) {
     return quality <= 0 ? tr("LOW") : quality >= 2 ? tr("HIGH") : tr("MEDIUM");
 }
 constexpr Entry kEffectsEntries[] = {Entry::Impact,      Entry::Blood,       Entry::Casings,
-                                     Entry::BarrelLeaks, Entry::GlassDebris, Entry::Back};
+                                     Entry::BarrelLeaks, Entry::GlassDebris, Entry::LaserSight,
+                                     Entry::LaserColour, Entry::Back};
 constexpr Entry kGameEntries[] = {Entry::Autosave, Entry::Language, Entry::Online, Entry::Back};
 constexpr Entry kCheatsEntries[] = {Entry::RemainsLoot, Entry::Back};
 
@@ -145,7 +146,9 @@ bool EnhancementsScreen::inactive(Entry entry) const {
     // The 3D lighting's own options: without it, nothing of them is drawn.
     return (entry == Entry::LightingQuality || entry == Entry::Smoke || entry == Entry::Flashlight ||
             entry == Entry::CeilingLights || entry == Entry::Ambient) &&
-           !config_->lighting;
+               !config_->lighting ||
+           // The laser sight's colour, without it.
+           (entry == Entry::LaserColour && !config_->laser_sight);
 }
 
 // @orig none: port-only enhancements window
@@ -295,6 +298,14 @@ void EnhancementsScreen::draw(Surface8& screen) const {
             name = tr("GLASS DEBRIS");
             on = config_->glass_debris;
             break;
+        case Entry::LaserSight:
+            name = tr("LASER SIGHT");
+            on = config_->laser_sight;
+            break;
+        case Entry::LaserColour:
+            name = tr("LASER COLOUR");
+            value = config_->laser_colour == 1 ? tr("GREEN") : tr("RED");
+            break;
         case Entry::Autosave:
             name = tr("AUTOSAVE");
             on = config_->autosave;
@@ -400,6 +411,8 @@ void EnhancementsScreen::activate(int row) {
     case Entry::Casings: config_->casings = !config_->casings; break;
     case Entry::BarrelLeaks: config_->barrel_leaks = !config_->barrel_leaks; break;
     case Entry::GlassDebris: config_->glass_debris = !config_->glass_debris; break;
+    case Entry::LaserSight: config_->laser_sight = !config_->laser_sight; break;
+    case Entry::LaserColour: config_->laser_colour = config_->laser_colour == 1 ? 0 : 1; break;
     case Entry::Autosave: config_->autosave = !config_->autosave; break;
     case Entry::RemainsLoot: config_->remains_loot = !config_->remains_loot; break;
     case Entry::Language: {
@@ -427,6 +440,7 @@ void EnhancementsScreen::key(std::uint16_t code) {
     const bool on_intensity = row_of(Entry::VibrationIntensity) == focus_;
     const bool on_ambient = row_of(Entry::Ambient) == focus_ && !inactive(Entry::Ambient);
     const bool on_quality = row_of(Entry::LightingQuality) == focus_ && !inactive(Entry::LightingQuality);
+    const bool on_laser_colour = row_of(Entry::LaserColour) == focus_ && !inactive(Entry::LaserColour);
     switch (code) {
     case gump_key::kEscape: back(); break;
     case gump_key::kEnter: activate(focus_); break;
@@ -438,6 +452,7 @@ void EnhancementsScreen::key(std::uint16_t code) {
         }
         if (on_ambient) config_->ambient_light = std::max(config_->ambient_light - 5, 0);
         if (on_quality) config_->lighting_quality = std::clamp(config_->lighting_quality - 1, 0, 2);
+        if (on_laser_colour) config_->laser_colour = 0;
         break;
     case gump_key::kRight:
     case '6':
@@ -447,6 +462,7 @@ void EnhancementsScreen::key(std::uint16_t code) {
         }
         if (on_ambient) config_->ambient_light = std::min(config_->ambient_light + 5, 100);
         if (on_quality) config_->lighting_quality = std::clamp(config_->lighting_quality + 1, 0, 2);
+        if (on_laser_colour) config_->laser_colour = 1;
         break;
     case gump_key::kUp:
     case '8': focus_ = std::max(focus_ - 1, 0); break;

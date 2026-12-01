@@ -299,6 +299,27 @@ int fire_distance_at(const World& world, const AnimDat& anims, ObjId shooter, Ob
 
 }  // namespace
 
+// Item::I_fireDistance's shot action: 8, 0xD for the Silencer with a weapon
+// that remaps its actions, 0x2A / 0x2B kneeling.
+// @orig 1140:20CB
+std::uint16_t shot_action(const World& world, ObjId shooter) {
+    if (kneeling(world, shooter)) return weapon_keeps_actions(world, shooter) ? 0x2A : 0x2B;
+    if (shooter == 1) return weapon_keeps_actions(world, shooter) ? 8 : 0xD;
+    return 8;
+}
+
+// @orig none: port addition (laser sight)
+std::optional<World::Point> shot_muzzle(const World& world, const AnimDat& anims, ObjId shooter, int dir) {
+    const Item* from = world.get(shooter);
+    if (!from || !is_npc_id(shooter)) return std::nullopt;
+    const AnimAction* a = anims.action(from->shape, shot_action(world, shooter));
+    for (std::size_t i = 0; a && i < a->frame_count(); ++i) {
+        const AnimFrame* f = a->frame(dir & 0xF, i);
+        if (f && f->fires_weapon()) return World::Point{f->muzzle_a * 16, f->muzzle_b * 16, f->muzzle_z * 8};
+    }
+    return std::nullopt;
+}
+
 // @orig 1140:20CB
 int fire_distance(const World& world, const AnimDat& anims, ObjId shooter, ObjId target, int dir, int dx, int dy,
                   int dz, bool* muzzle_found) {
@@ -307,12 +328,7 @@ int fire_distance(const World& world, const AnimDat& anims, ObjId shooter, ObjId
         if (muzzle_found) *muzzle_found = false;
         return 0;
     }
-    std::uint16_t action = 0;
-    if (is_npc_id(shooter)) {
-        action = 8;
-        if (kneeling(world, shooter)) action = weapon_keeps_actions(world, shooter) ? 0x2A : 0x2B;
-        else if (shooter == 1) action = weapon_keeps_actions(world, shooter) ? 8 : 0xD;
-    }
+    const std::uint16_t action = is_npc_id(shooter) ? shot_action(world, shooter) : 0;
     return fire_distance_at(world, anims, shooter, target, dir, {from->x, from->y, from->z}, action, dx, dy, dz,
                             muzzle_found);
 }
