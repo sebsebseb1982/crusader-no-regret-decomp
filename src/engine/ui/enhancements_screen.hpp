@@ -3,7 +3,8 @@
 // opened from the options screen's "ameliorations" button (a "+" icon and its
 // name). It gathers what the port adds to the original options, on five
 // pages listed by its first one:
-// - "controles": the controller screen (gamepad_screen.hpp), the
+// - "controles": the keyboard and mouse screen (keyboard_screen.hpp), the
+//   controller screen (gamepad_screen.hpp), the
 //   "mode directionnel" toggle (GameConfig::directional_move): the left stick
 //   walks the NPC where it points instead of the tank controls, "visee
 //   directionnelle" (GameConfig::directional_aim): the right stick puts the
@@ -46,12 +47,13 @@
 // Escape (or "retour") goes back from a page to the first one, with the
 // page's row focused, and closes the window from the first one. Left / right
 // adjust vibration intensity, the lighting quality and the ambient light. Mouse: pressing a row
-// focuses and activates it. While the controller screen is open it gets every event.
+// focuses and activates it. While the controller or keyboard screen is open it gets every event.
 
 #include "core/font.hpp"
 #include "core/game_config.hpp"
 #include "core/surface.hpp"
 #include "engine/ui/gamepad_screen.hpp"
+#include "engine/ui/keyboard_screen.hpp"
 
 #include <cstdint>
 #include <functional>
@@ -79,7 +81,7 @@ public:
         // The first page: one row per page.
         Controls, Display, Effects, Game, Cheats,
         // Controls.
-        Pad, Directional, Aim, Draw, PreciseAim, Run, Vibration, VibrationIntensity,
+        Keyboard, Pad, Directional, Aim, Draw, PreciseAim, Run, Vibration, VibrationIntensity,
         // Display.
         Native, Zoom, Smooth, Follow, Lighting, LightingQuality, Smoke, Flashlight, CeilingLights, Ambient,
         // Effects.
@@ -110,6 +112,11 @@ public:
     void pad_button(int button) {
         if (pad_) pad_->pad_button(button);
     }
+    // The keyboard screen waits for a key or a mouse button to bind.
+    bool waiting_for_key() const { return keys_ && keys_->waiting(); }
+    void key_input(int input) {
+        if (keys_) keys_->key_input(input);
+    }
 
     bool closed() const { return closed_; }
     Page page() const { return page_; }
@@ -122,6 +129,7 @@ public:
     // (quality, smoke, flashlight, ceiling lights, ambient light) while it is off.
     bool inactive(Entry entry) const;
     const GamepadScreen* gamepad() const { return pad_.get(); }
+    const KeyboardScreen* keyboard() const { return keys_.get(); }
     Rect row_rect(int row) const;
 
 private:
@@ -137,6 +145,8 @@ private:
     int focus_ = 0;
     bool closed_ = false;
     std::unique_ptr<GamepadScreen> pad_;
+    int keys_focus_ = 0;
+    std::unique_ptr<KeyboardScreen> keys_;
 };
 
 }  // namespace crusader
