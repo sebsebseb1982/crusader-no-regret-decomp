@@ -942,6 +942,42 @@ void test_regret_lamps(const std::filesystem::path& data) {
     }
 }
 
+// Port lighting: the debris the BK-16 leaves of a body (0x5FE, a 3 x 3 x 1
+// box under a sprite 2 to 3 times as wide) lies on the floor: every pixel
+// of it is a point of its box's top, past the box too. Its pixels off the
+// box were an upright billboard: under the Silencer's lamp, a bright lozenge
+// in a dark patch (save "MISSION 6 2", map 11).
+void test_debris_lies_flat(const std::filesystem::path& data) {
+    LitMap m(data, 11);
+    const ObjId id = m.w.create(0x5FE, 2);
+    CHECK(id != 0);
+    if (!id) return;
+    m.w.move_item(id, 9726 / 2, 10918 / 2, 96);
+    const Item& item = *m.w.get(id);
+    const Camera camera{world_from_usecode(item.x), world_from_usecode(item.y), item.z};
+    const int left = ((camera.x - camera.y) >> 2) - 320, top = (((camera.x + camera.y) >> 3) - camera.z) - 240;
+    const auto list = build_display_list(m.w, m.shapes, View{left, top}, 640, 480);
+    Surface8 screen(640, 480);
+    draw_display_list(screen, list, &m.xform);
+    m.lighting.capture(m.w, list, screen, left, top, m.palette, LightingOptions{}, 0);
+    int shown = 0, on_top = 0;
+    for (const DrawItem& d : list) {
+        if (d.item->id != id) continue;
+        CHECK(d.frame->width > (d.x - d.x_left + d.y - d.y_far) / 4 + 8);  // spreads past its box
+        for (int y = d.top; y < d.bottom; ++y)
+            for (int x = d.left; x < d.right; ++x) {
+                const int fx = d.mirrored ? d.right - 1 - x : x - d.left;
+                if (d.frame->pixel(fx, y - d.top) < 0) continue;
+                const auto p = m.lighting.surface_at(x, y);
+                if (!p) continue;
+                ++shown;
+                on_top += std::abs(p->z - d.z_top * kLightZScale) < 0.01f;
+            }
+    }
+    std::printf("BK-16 debris: %d of %d pixels on its top\n", on_top, shown);
+    CHECK(shown > 500 && on_top == shown);
+}
+
 // The puffs in view of the last lights_of whose noise has features of `size`
 // (the kind of smoke: 14 a fire's, 30 the haze of a glowing core).
 int puffs_of_size(const LitMap& m, float size) {
@@ -1726,6 +1762,7 @@ int main(int argc, char** argv) {
         test_ceiling_lights_in_game(data);
         test_wall_lamps_and_alarms(data);
         test_regret_lamps(data);
+        test_debris_lies_flat(data);
         test_arcs_and_fires(data);
         test_transformers_broken_together(data);
         test_editor_level_shows(data);
