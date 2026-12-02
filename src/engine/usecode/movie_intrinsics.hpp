@@ -20,9 +20,9 @@
 
 namespace crusader {
 
-using PlayMovie = std::function<void(const std::string& name, MovieKind kind)>;
+using PlayMovie = std::function<void(const std::string& name, MovieKind kind, UCProcess& caller)>;
 
-using PlayRegretMovie = std::function<void(const std::string& name, bool fade)>;
+using PlayRegretMovie = std::function<void(const std::string& name, bool fade, UCProcess& caller)>;
 
 std::vector<std::uint16_t> register_movie_intrinsics(UCMachine& machine, PlayMovie play,
                                                      PlayRegretMovie play_regret = {});
