@@ -1,0 +1,9 @@
+# pip install torch torchvision --index-url https://download.pytorch.org/whl/cu128   (first, for CUDA)
+# QwenImage21Pipeline is only in diffusers' main branch for now.
+git+https://github.com/huggingface/diffusers
+transformers>=5.17
+accelerate
+bitsandbytes
+huggingface_hub[hf_xet]
+pillow
+numpy

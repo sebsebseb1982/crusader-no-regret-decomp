@@ -1,0 +1,2 @@
+ - [] éclairage plafond dans la base rebelle
+ - [] roulette souris pour choisir arme 

@@ -15,3 +15,8 @@ languages/*/*
 !languages/*/port.txt
 # Screenshots of the ceiling lights, room by room (tools/lights/shoot_rooms.py)
 /lights/
+# Sprite upscaler: its work directory (frames, screenshots, results) and its Python environment
+/upscale/
+tools/upscale/.venv/
+
+.venv/

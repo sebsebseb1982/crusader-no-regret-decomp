@@ -6,6 +6,8 @@
 //        mapview [data_dir] --save N [...]                state of SAVEGAME/SAVEGAME.N, centred on the player
 //        mapview [data_dir] [map] --find S                items of shape S on the map (id, frame, x, y, z)
 //        mapview [data_dir] [map] --dump                  every item on the map as CSV (boxes, type flags, class, brightness)
+//        mapview [data_dir] [map] --shots LIST            a PNG centred on each listed item: LIST has lines "id out.png";
+//                                                         prints "id left top right bottom" (the item's sprite on it)
 //   Right click: prints the items under the cursor (draw order, boxes).
 //   Arrows / mouse drag  scroll        PageUp/PageDown  previous/next map
 //   Home                 recentre      Esc              quit
@@ -87,11 +89,13 @@ int main(int argc, char** argv) {
     std::optional<Camera> forced;
     std::optional<int> find_shape;
     bool dump = false;
+    std::string shots;
     std::vector<std::string> pos;
     for (int i = 1; i < argc; ++i) {
         if (std::strcmp(argv[i], "--png") == 0 && i + 1 < argc) png = argv[++i];
         else if (std::strcmp(argv[i], "--cycles") == 0) show_cycles = true;
         else if (std::strcmp(argv[i], "--dump") == 0) dump = true;
+        else if (std::strcmp(argv[i], "--shots") == 0 && i + 1 < argc) shots = argv[++i];
         else if (std::strcmp(argv[i], "--find") == 0 && i + 1 < argc) find_shape = std::stoi(argv[++i], nullptr, 0);
         else if (std::strcmp(argv[i], "--save") == 0 && i + 1 < argc) save_slot = std::stoi(argv[++i]);
         else if (std::strcmp(argv[i], "--pick") == 0 && i + 2 < argc) {
@@ -191,6 +195,32 @@ int main(int argc, char** argv) {
             list = build_display_list(*world, shapes, camera, kScreenW, kScreenH, &stats);
             draw_display_list(screen, list, &xform);
         };
+
+        if (!shots.empty()) {
+            // Context pictures for the sprite upscaler (tools/upscale): one
+            // screen centred on each item, and where its sprite lies on it.
+            std::FILE* list_file = std::fopen(shots.c_str(), "r");
+            if (!list_file) throw std::runtime_error("cannot read " + shots);
+            unsigned id = 0;
+            char out[1024];
+            while (std::fscanf(list_file, "%u %1023[^\r\n]", &id, out) == 2) {
+                const Item* item = world->get(static_cast<ObjId>(id));
+                if (!item) {
+                    std::printf("%u missing\n", id);
+                    continue;
+                }
+                camera = {world_from_usecode(item->x), world_from_usecode(item->y), item->z};
+                render();
+                const auto it =
+                    std::find_if(list.begin(), list.end(), [&](const DrawItem& d) { return d.item == item; });
+                write_png(out, screen, palette);
+                if (it == list.end()) std::printf("%u hidden\n", id);
+                else std::printf("%u %d %d %d %d\n", id, it->left, it->top, it->right, it->bottom);
+                std::fflush(stdout);
+            }
+            std::fclose(list_file);
+            return 0;
+        }
 
         if (show_cycles) {
             render();

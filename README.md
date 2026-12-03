@@ -91,6 +91,8 @@ Instead of the files, `data/` may hold the image of the CD (`.iso`, or `.bin` wi
 
 ### 3. Launch
 
+On Windows, run `run_no_regret_in_dosbox.bat` from the repository root to start the original `REGRET.EXE` in DOSBox with `iso/Crusader_No_Regret.iso` mounted as drive `D:`. The script also checks `isos/` if the image is stored there instead.
+
 ```sh
 ./crusader-no-regret data                   # the start-up movies, then the menu   (Windows: crusader-no-regret.exe data)
 ./crusader-no-regret data --new-game        # starts a new game at once
