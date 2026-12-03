@@ -55,7 +55,7 @@ public:
     SoundManager voices{flex_, mixer};
     SoundSources sources{voices};
     Music music;
-    // Port addition: the computer voice saying "enhancements" (regret_voices.hpp),
+    // Port addition: the computer voice saying "enhancements menu" (regret_voices.hpp),
     // 0 without the English No Regret data.
     int enhancements_voice = 0;
 };
