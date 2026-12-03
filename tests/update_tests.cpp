@@ -335,16 +335,24 @@ void check_install() {
         check(updater.status().phase == UpdatePhase::kFailed && read_text(scratch.dir / "crusader-no-regret.exe") == "OLDEXE",
               "download: cancelled, nothing installed");
     }
-    // The archive holds no such executable (the program was renamed).
+    // The program was renamed (No Remorse issue #38: "Crusader No Regret.exe",
+    // started by Steam): the archive's executable goes in under that name, none other.
     {
         Scratch scratch;
         make_install(scratch.dir);
-        write_text(scratch.dir / "renamed.exe", "OLD");
+        fs::rename(scratch.dir / "crusader-no-regret.exe", scratch.dir / "Crusader No Regret.exe");
         FakeRelease release(vec(kZip));
-        SelfUpdater updater(release.hooks, scratch.dir, "renamed.exe", "-windows-x64.zip");
+        SelfUpdater updater(release.hooks, scratch.dir, "Crusader No Regret.exe", "-windows-x64.zip");
         updater.start(release.info, true);
-        check(updater.status().failure == UpdateFailure::kInstall && read_text(scratch.dir / "README.md") == "readme 1\n",
-              "install: no executable of that name, nothing changed");
+        check(updater.status().phase == UpdatePhase::kDone, "renamed: done");
+        check(read_text(scratch.dir / "Crusader No Regret.exe") == exe_text("NEWEXE") &&
+                  read_text(scratch.dir / "Crusader No Regret.exe.old") == "OLDEXE",
+              "renamed: the new executable under the running one's name");
+        check(!fs::exists(scratch.dir / "crusader-no-regret.exe") && !fs::exists(scratch.dir / ".update"),
+              "renamed: no executable of the package's name beside it");
+        check(read_text(scratch.dir / "crusader-no-regret-editor.exe") == exe_text("NEWEDITOR") &&
+                  read_text(scratch.dir / "README.md") == "readme 2\n",
+              "renamed: the other files as usual");
     }
     // A hostile path is not installed (and nothing lands outside).
     {
