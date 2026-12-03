@@ -3,7 +3,7 @@
  "mission": 10,
  "rooms": [
   {
-   "id": "C8",
+   "id": "C6",
    "name": "Couloirs et entrepôt",
    "floor_z": 0,
    "ceiling": 96,
@@ -51,54 +51,69 @@
   },
   {
    "id": "C3",
-   "name": "Salle de bain",
+   "name": "Appartement",
    "floor_z": 0,
    "ceiling": 96,
-   "area": 891,
+   "area": 7079,
    "bbox": [
     31744,
     30656,
-    33376,
-    31328
+    34240,
+    33728
    ],
    "centre": [
-    32638,
-    30994
+    33004,
+    32239
    ],
-   "walled": 0.71,
+   "walled": 0.99,
    "liquid": 0.0,
    "kind": "warm",
    "lights": [
     [
-     32560,
-     30992,
+     32368,
+     31440,
+     160
+    ],
+    [
+     33616,
+     31440,
+     160
+    ],
+    [
+     32368,
+     32944,
+     160
+    ],
+    [
+     33712,
+     32944,
      160
     ]
    ]
   },
   {
-   "id": "C4",
-   "name": "Salle de bain",
+   "id": "C12",
+   "name": "Salle du coffre",
    "floor_z": 0,
    "ceiling": 96,
-   "area": 553,
+   "area": 760,
    "bbox": [
-    33376,
-    30720,
-    34240,
-    31712
+    31744,
+    36864,
+    32736,
+    37824
    ],
    "centre": [
-    33902,
-    31136
+    32206,
+    37270
    ],
-   "walled": 0.72,
+   "walled": 0.74,
    "liquid": 0.0,
    "kind": "warm",
    "lights": [
     [
-     33808,
-     31120,
+     32240,
+     37328,
      160
     ]
    ]
@@ -127,7 +142,30 @@
    "note": "cage à barreaux"
   },
   {
-   "id": "C13",
+   "id": "C4",
+   "name": "Salle",
+   "floor_z": 0,
+   "ceiling": 96,
+   "area": 212,
+   "bbox": [
+    31744,
+    30176,
+    32224,
+    30688
+   ],
+   "centre": [
+    31987,
+    30441
+   ],
+   "walled": 1.0,
+   "liquid": 0.0,
+   "kind": "warm",
+   "lights": [],
+   "skip": "small",
+   "note": "recoin"
+  },
+  {
+   "id": "C11",
    "name": "Placard, recoin",
    "floor_z": 0,
    "ceiling": 96,
@@ -171,28 +209,6 @@
    "skip": "small"
   },
   {
-   "id": "C6",
-   "name": "Placard, recoin",
-   "floor_z": 0,
-   "ceiling": 48,
-   "area": 54,
-   "bbox": [
-    31744,
-    31200,
-    32256,
-    31328
-   ],
-   "centre": [
-    32026,
-    31258
-   ],
-   "walled": 0.74,
-   "liquid": 0.0,
-   "kind": "neon",
-   "lights": [],
-   "skip": "small"
-  },
-  {
    "id": "C1",
    "name": "Placard, recoin",
    "floor_z": 0,
@@ -215,7 +231,7 @@
    "skip": "small"
   },
   {
-   "id": "C18",
+   "id": "C17",
    "name": "Recoin",
    "floor_z": 0,
    "ceiling": 96,
@@ -237,7 +253,7 @@
    "skip": "small"
   },
   {
-   "id": "C17",
+   "id": "C16",
    "name": "Recoin",
    "floor_z": 0,
    "ceiling": 96,
@@ -259,7 +275,7 @@
    "skip": "small"
   },
   {
-   "id": "C9",
+   "id": "C7",
    "name": "Recoin",
    "floor_z": 0,
    "ceiling": 96,
@@ -281,7 +297,7 @@
    "skip": "small"
   },
   {
-   "id": "C10",
+   "id": "C8",
    "name": "Recoin",
    "floor_z": 0,
    "ceiling": 96,
@@ -303,7 +319,7 @@
    "skip": "small"
   },
   {
-   "id": "C11",
+   "id": "C9",
    "name": "Recoin",
    "floor_z": 0,
    "ceiling": 96,
@@ -325,7 +341,7 @@
    "skip": "small"
   },
   {
-   "id": "C12",
+   "id": "C10",
    "name": "Recoin",
    "floor_z": 0,
    "ceiling": 96,
@@ -347,7 +363,7 @@
    "skip": "small"
   },
   {
-   "id": "C14",
+   "id": "C13",
    "name": "Recoin",
    "floor_z": 0,
    "ceiling": 96,
@@ -369,7 +385,7 @@
    "skip": "small"
   },
   {
-   "id": "C15",
+   "id": "C14",
    "name": "Recoin",
    "floor_z": 0,
    "ceiling": 96,

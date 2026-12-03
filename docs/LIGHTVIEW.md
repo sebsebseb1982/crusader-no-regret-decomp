@@ -44,4 +44,5 @@ lightview data 1 --probe 480 260 --png out.png              # what shadows a pix
 lightview data 10 11934 10814 --bench 20 --png out.png      # time of a frame and of its lighting (sludge puddle)
 lightview data 10 11934 10814 --bench 20 --quality low --png out.png   # the same at low quality
 lightview data 1 57866 56070 --ceiling-file plan.json --png out.png   # another map file's ceiling lights
+lightview data 9 3072 58368 --reveal --png out.png           # without the black slabs over the rooms not entered yet
 ```
