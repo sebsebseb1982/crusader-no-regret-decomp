@@ -37,6 +37,10 @@
 // a name given closes the menu with 2, load_slot() and save_name() tell
 // which slot and name; cancelled, the menu is back.
 //
+// No Regret: a voice names the screens. The menu plays sound 0x1A1 when it
+// opens (13B8:0000) and again when the options screen closes (13B8:08A8);
+// the options screen plays its own when it opens (options_screen.hpp).
+//
 // Port addition (@orig none): two small lines centred at the bottom of the
 // menu, in the dim colour of the options buttons: the version of the port
 // (from the build) and the version of the game data detected.
@@ -86,6 +90,7 @@ public:
     static constexpr std::uint16_t kFirstButton = 58;
     static constexpr int kNewGame = 0, kLoad = 1, kSave = 2, kOptions = 3, kCredits = 4, kQuit = 5, kBack = 6;
     static constexpr int kNews = 7;  // port addition
+    static constexpr int kRegretSound = 0x1A1;  // the voice naming the menu
 
     struct Rect {
         int x0 = 0, y0 = 0, x1 = 0, y1 = 0;  // inclusive

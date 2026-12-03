@@ -2022,7 +2022,7 @@ void Game::open_menu() {
     open_menu(false);
 }
 
-// @orig 13B8:0000 (the same in No Regret but for the vtable)
+// @orig 13B8:0000
 void Game::open_menu(bool no_game) {
     if (menu_) return;
     // WORLD_13e8_0e7d and 10c3: the status bar goes, the cursor shows.

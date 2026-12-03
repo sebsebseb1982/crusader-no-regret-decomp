@@ -1642,6 +1642,32 @@ void test_help_screen(const std::filesystem::path& data) {
     CHECK(help.closed());
 }
 
+// The voice naming the screens: 0x1A1 when the menu opens (13B8:0000) and when
+// the options screen closes (13B8:08A8), 0x1A2 when it opens (13B8:0F53).
+void test_menu_voices(const std::filesystem::path& data) {
+    Game game(data, saves_dir());
+    Audio* audio = game.audio();
+    CHECK(audio != nullptr);
+    if (!audio) return;
+    CHECK(audio->flex().sample(MainMenu::kRegretSound) && audio->flex().sample(OptionsScreen::kRegretOpenSound));
+    std::printf("menu voices: %s, %s\n", audio->flex().name(MainMenu::kRegretSound).c_str(),
+                audio->flex().name(OptionsScreen::kRegretOpenSound).c_str());
+    game.open_menu();
+    CHECK(audio->is_sfx_playing(MainMenu::kRegretSound));
+    audio->stop_all();
+    game.key(0x4D, true, true, 0);  // right to "options", Enter
+    game.key(0x4D, true, false, 0);
+    game.key(0x1C, false, true, 0, 0x0D);
+    game.key(0x1C, false, false, 0);
+    CHECK(game.menu() && game.menu()->options());
+    CHECK(audio->is_sfx_playing(OptionsScreen::kRegretOpenSound));
+    audio->stop_all();
+    game.key(0x01, false, true, 0, 0x1B);
+    game.key(0x01, false, false, 0);
+    CHECK(game.menu() && !game.menu()->options());
+    CHECK(audio->is_sfx_playing(MainMenu::kRegretSound));
+}
+
 // The online part of the main menu in every language: the NEWS button holds
 // its word, the update line lies in the black band between the picture
 // (down to row 406) and the version lines (438), the update window holds its
@@ -1776,6 +1802,7 @@ int main(int argc, char** argv) {
         test_start_up(data);
         test_load_screen(data);
         test_help_screen(data);
+        test_menu_voices(data);
     } catch (const std::exception& e) {
         std::fprintf(stderr, "FAIL: exception: %s\n", e.what());
         ++failures;

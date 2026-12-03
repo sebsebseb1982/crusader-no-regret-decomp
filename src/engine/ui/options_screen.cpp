@@ -166,6 +166,7 @@ OptionsScreen::OptionsScreen(ShapeCache& gumps, GameConfig& config, Audio* audio
     quit_selected_ = *focus_ == kQuitLine;
     // Port addition: the enhancements button follows "quit".
     if (regret_data()) pad_rect_ = {386, 318, 537, 339};
+    if (regret_data() && audio_) audio_->play_sfx(kRegretOpenSound);
 }
 
 // @orig none: index into the widget tables

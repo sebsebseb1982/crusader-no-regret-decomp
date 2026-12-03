@@ -24,8 +24,7 @@
 // No Regret (13B8:27F9 .. 3080): the background is one frame, centred
 // (13B8:2D79); every button is outlined, in colour 0xF1 when selected and
 // 0xEE otherwise; a button selected (by a key or the mouse, 13B8:315F)
-// stops the sounds and plays its own, 0x19D + level - 1. The main menu
-// plays 0x1A1 when the screen closes (13B8:08A8).
+// stops the sounds and plays its own, 0x19D + level - 1.
 
 #include "core/surface.hpp"
 #include "engine/audio/audio.hpp"
@@ -52,7 +51,6 @@ public:
 
     static constexpr std::uint8_t kRegretSelectedColour = 0xF1, kRegretColour = 0xEE;
     static constexpr int kRegretFirstSound = 0x19D;
-    static constexpr int kRegretCloseSound = 0x1A1;
 
     // `selected` is DS:5BEC (1..4). `audio` plays No Regret's button sounds.
     DifficultyScreen(ShapeCache& gumps, int& selected, Audio* audio = nullptr);

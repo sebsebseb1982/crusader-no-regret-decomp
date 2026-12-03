@@ -52,6 +52,8 @@
 // "music volume" at x 465, the US focus outlines in colour 0x74. Line 4 is
 // "movies in 16-bit colours" (0x54 / 0x55, DS:0309, "moviehicolor"); the
 // mixer's filter is not on the screen. The keys (13B8:231A) are the same.
+// The screen plays sound 0x1A2, a voice naming it, when it opens (13B8:0F53),
+// from the menu as from F2.
 //
 // Port addition: an "ameliorations" button (line 9, left of "quit", a text
 // button with a "+" icon in the colours of the quit one) opens the
@@ -93,6 +95,7 @@ public:
         0x00, 0x02, 0x04, 0x06, 0x08, 0x0A, 0x0D, 0x0F, 0x11, 0x13, 0x15, 0x18,
         0x1A, 0x1C, 0x1E, 0x20, 0x22, 0x25, 0x27, 0x29, 0x2B, 0x2D, 0x30};
     static constexpr int kClickSound = 0x98;
+    static constexpr int kRegretOpenSound = 0x1A2;  // 13B8:0F53
 
     struct Rect {
         int x0 = 0, y0 = 0, x1 = 0, y1 = 0;  // inclusive

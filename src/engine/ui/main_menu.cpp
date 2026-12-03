@@ -57,7 +57,8 @@ constexpr std::array<Point, 4> kBackgroundCornersRegret = {{{1, 75}, {320, 75}, 
 
 }  // namespace
 
-// @orig 13B8:0000 (the same in No Regret but for the vtable)
+// No Regret (13B8:0000) plays sound 0x1A1 last, once the menu is shown.
+// @orig 13B8:0000
 MainMenu::MainMenu(const Resources& res, Shared& shared, bool no_game)
     : res_(res),
       gumps_(res.gumps),
@@ -75,6 +76,7 @@ MainMenu::MainMenu(const Resources& res, Shared& shared, bool no_game)
     }
     if (res_.online && res_.fonts && res_.online->ask()) question_ = std::make_unique<UpdatesQuestion>(*res_.fonts);
     if (*selected_ == kNews && !has_news()) select(kOptions);
+    if (regret_data() && res_.audio) res_.audio->play_sfx(kRegretSound);
 }
 
 // @orig none: port's online news. Measured at each call: the language can
@@ -440,11 +442,10 @@ void MainMenu::update(std::uint32_t ticks) {
     if (options_) options_->update(ticks);
 }
 
-// No Regret (13B8:08A8) plays sound 0x1A1 when the difficulty screen closes.
+// No Regret (13B8:08A8, case 3) plays sound 0x1A1 when the options screen closes.
 // @orig 13B8:08A8
 void MainMenu::after_sub_screen() {
     if (difficulty_ && difficulty_->result()) {
-        if (regret_data() && res_.audio) res_.audio->play_sfx(DifficultyScreen::kRegretCloseSound);
         if (*difficulty_->result() != 0) {
             new_game_difficulty_ = *difficulty_->result();
             result_ = kNewGame;
@@ -454,6 +455,7 @@ void MainMenu::after_sub_screen() {
     if (options_ && options_->closed()) {
         options_.reset();
         if (res_.save_config) res_.save_config();
+        if (regret_data() && res_.audio) res_.audio->play_sfx(kRegretSound);
     }
     if (!load_ || !load_->result()) return;
     if (*load_->result() == 1) {
