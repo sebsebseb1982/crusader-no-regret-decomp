@@ -57,7 +57,6 @@ constexpr std::array<Point, 4> kBackgroundCornersRegret = {{{1, 75}, {320, 75}, 
 
 }  // namespace
 
-// No Regret (13B8:0000) plays sound 0x1A1 last, once the menu is shown.
 // @orig 13B8:0000
 MainMenu::MainMenu(const Resources& res, Shared& shared, bool no_game)
     : res_(res),
@@ -76,6 +75,11 @@ MainMenu::MainMenu(const Resources& res, Shared& shared, bool no_game)
     }
     if (res_.online && res_.fonts && res_.online->ask()) question_ = std::make_unique<UpdatesQuestion>(*res_.fonts);
     if (*selected_ == kNews && !has_news()) select(kOptions);
+}
+
+// No Regret (13B8:0000) plays sound 0x1A1 last, once the menu is shown.
+// @orig 13B8:0000
+void MainMenu::announce() {
     if (regret_data() && res_.audio) res_.audio->play_sfx(kRegretSound);
 }
 

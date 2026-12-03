@@ -39,7 +39,9 @@
 //
 // No Regret: a voice names the screens. The menu plays sound 0x1A1 when it
 // opens (13B8:0000) and again when the options screen closes (13B8:08A8);
-// the options screen plays its own when it opens (options_screen.hpp).
+// the options screen plays its own when it opens (options_screen.hpp). The
+// port opens the menu before the start-up movies, which play over it, so the
+// caller says when it shows (announce()).
 //
 // Port addition (@orig none): two small lines centred at the bottom of the
 // menu, in the dim colour of the options buttons: the version of the port
@@ -164,6 +166,8 @@ public:
     // button 4 does.
     void show_credits() { activate(kCredits); }
     void end_credits() { credits_.reset(); }
+    // No Regret: the voice naming the menu, once it shows.
+    void announce();
     int selected() const { return *selected_; }
     // kNewGame..kQuit, and kNews.
     Rect button(int i) const { return i == kNews ? news_button() : buttons_[i]; }

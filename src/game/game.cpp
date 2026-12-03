@@ -1609,6 +1609,7 @@ void Game::next_start_up_movie() {
         // Regret's movies leave the screen black, 1448:0B5A).
         if (menu_) world_->state.screen_palette = menu_palette_;
         if (audio_) audio_->music.push(Music::kMenu);
+        if (menu_) menu_->announce();
     }
 }
 
@@ -2063,6 +2064,7 @@ void Game::open_menu(bool no_game) {
     kernel_->raise_level(*menu_process_);
     // At the end of the game, once the start-up movies are over (end_movie).
     if (audio_ && !no_game) audio_->music.push(Music::kMenu);
+    if (!no_game) menu_->announce();
 }
 
 // @orig 13B8:0400 1008:0FF1

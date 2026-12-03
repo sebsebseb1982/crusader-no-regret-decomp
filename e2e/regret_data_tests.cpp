@@ -1567,16 +1567,19 @@ void test_hack_mover(const std::filesystem::path& data) {
 
 // Game_start (1030:032D): ORIGIN and ANIM01, then the menu with its palette
 // (MISC.PAL), not the black the movies leave nor the game's cycling colours.
+// The voice naming the menu (13B8:0000) waits for the movies to end.
 void test_start_up(const std::filesystem::path& data) {
     Game game(data, saves_dir());
     game.start_up();
     CHECK(game.menu() != nullptr && game.in_movie());
+    CHECK(game.audio() && !game.audio()->is_sfx_playing(MainMenu::kRegretSound));
     for (int m = 0; game.in_movie() && m < 4; ++m) {
         game.key(0x01, false, true, 0, 0x1B);
         for (int i = 0; game.in_movie() && i < 200; ++i) game.update(kFrameUs);
         game.key(0x01, false, false, 0);
     }
     CHECK(!game.in_movie());
+    CHECK(game.audio() && game.audio()->is_sfx_playing(MainMenu::kRegretSound));
     for (int i = 0; i < 120; ++i) game.update(kFrameUs);
     shot(game, "start_up_menu.png");
     CHECK(game.menu() != nullptr);
