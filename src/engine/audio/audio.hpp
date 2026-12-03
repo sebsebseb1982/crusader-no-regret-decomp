@@ -8,6 +8,7 @@
 #include "core/sound_flex.hpp"
 #include "engine/audio/asylum_mixer.hpp"
 #include "engine/audio/music.hpp"
+#include "engine/audio/regret_voices.hpp"
 #include "engine/audio/sound_manager.hpp"
 #include "engine/audio/sound_sources.hpp"
 
@@ -19,7 +20,11 @@ class Audio {
 public:
     // `sound_dir` holds the music (SOUND/*.AMF).
     explicit Audio(SoundFlex flex, std::filesystem::path sound_dir = {})
-        : flex_(std::move(flex)), music(mixer, std::move(sound_dir)) {}
+        : flex_(std::move(flex)), music(mixer, std::move(sound_dir)) {
+        if (auto pcm = enhancements_voice_pcm(flex_); !pcm.empty()) {
+            enhancements_voice = flex_.add(std::move(pcm), kRegretVoiceRate);
+        }
+    }
     Audio(const Audio&) = delete;
     Audio& operator=(const Audio&) = delete;
 
@@ -50,6 +55,9 @@ public:
     SoundManager voices{flex_, mixer};
     SoundSources sources{voices};
     Music music;
+    // Port addition: the computer voice saying "enhancements" (regret_voices.hpp),
+    // 0 without the English No Regret data.
+    int enhancements_voice = 0;
 };
 
 }  // namespace crusader

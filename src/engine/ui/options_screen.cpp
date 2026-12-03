@@ -338,13 +338,23 @@ void OptionsScreen::draw_pad_button(Surface8& screen) const {
 void OptionsScreen::open_enhancements() {
     if (!fonts_) return;
     enh_ = std::make_unique<EnhancementsScreen>(*fonts_, *config_, pad_focus_, vibration_preview_);
+    // Port addition: the voice names the window, as it names the menu and this screen.
+    if (audio_ && audio_->enhancements_voice) audio_->play_sfx(audio_->enhancements_voice);
+}
+
+// @orig none: port addition. As the menu names itself again when this screen
+// closes (13B8:08A8), this screen does when the enhancements window closes.
+void OptionsScreen::close_enhancements_if_done() {
+    if (!enh_ || !enh_->closed()) return;
+    enh_.reset();
+    if (audio_ && audio_->enhancements_voice) audio_->play_sfx(kRegretOpenSound);
 }
 
 // @orig 13B8:231A (outside the Ghidra list; No Remorse 13D0:20B7), the same
 void OptionsScreen::key(std::uint16_t code) {
     if (enh_) {
         enh_->key(code);
-        if (enh_->closed()) enh_.reset();
+        close_enhancements_if_done();
         return;
     }
     if (closed_) return;
@@ -411,7 +421,7 @@ const OptionsScreen::Item* OptionsScreen::hit(int x, int y) const {
 void OptionsScreen::mouse_down(int x, int y) {
     if (enh_) {
         enh_->mouse_down(x, y);
-        if (enh_->closed()) enh_.reset();
+        close_enhancements_if_done();
         return;
     }
     if (closed_ || captured_ >= 0) return;

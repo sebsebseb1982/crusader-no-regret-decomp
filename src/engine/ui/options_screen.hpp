@@ -154,6 +154,8 @@ private:
 
     void draw_pad_button(Surface8& screen) const;
     void open_enhancements();
+    // The window gone once it closed; the voice names this screen again.
+    void close_enhancements_if_done();
     void act(Widget w);           // Options_key
     void widget_acted(Widget w);  // 13D0:1D81
     const Item* hit(int x, int y) const;

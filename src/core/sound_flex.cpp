@@ -25,6 +25,12 @@ SoundFlex SoundFlex::open(const std::filesystem::path& path) {
 // @orig 12F0:0533
 std::optional<SoundSample> SoundFlex::sample(int sfx) const {
     if (sfx <= 0) return std::nullopt;
+    if (const auto a = added_.find(sfx); a != added_.end()) {
+        SoundSample s;
+        s.pcm = a->second.pcm;
+        s.rate = a->second.rate;
+        return s;
+    }
     const auto e = flex_.entry(static_cast<std::size_t>(sfx));
     constexpr std::size_t kHeader = 0x14;
     if (e.size() < kHeader || std::memcmp(e.data(), "ASFX", 4) != 0) return std::nullopt;
@@ -35,6 +41,13 @@ std::optional<SoundSample> SoundFlex::sample(int sfx) const {
     s.loop_length = read_u32(e, 0xC);
     s.rate = read_u16(e, 0x12);
     return s;
+}
+
+// @orig none: port addition
+int SoundFlex::add(std::vector<std::int8_t> pcm, std::uint16_t rate) {
+    const int sfx = static_cast<int>(flex_.count() + added_.size()) + 1;
+    added_[sfx] = {std::move(pcm), rate};
+    return sfx;
 }
 
 std::string SoundFlex::name(int sfx) const {

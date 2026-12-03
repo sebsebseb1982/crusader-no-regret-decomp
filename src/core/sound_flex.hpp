@@ -22,6 +22,7 @@
 
 #include <cstdint>
 #include <filesystem>
+#include <map>
 #include <optional>
 #include <span>
 #include <string>
@@ -45,10 +46,18 @@ public:
     // Its tag ("" when unknown).
     std::string name(int sfx) const;
     std::size_t count() const { return flex_.count(); }
+    // Port addition: a sound the port builds (regret_voices.hpp), numbered
+    // after the file's entries; returns its number.
+    int add(std::vector<std::int8_t> pcm, std::uint16_t rate);
 
 private:
+    struct Added {
+        std::vector<std::int8_t> pcm;
+        std::uint16_t rate = 0;
+    };
     FlexArchive flex_;
     std::vector<std::string> names_;  // names_[n - 1] for entry n
+    std::map<int, Added> added_;
 };
 
 }  // namespace crusader

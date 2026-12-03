@@ -1665,10 +1665,39 @@ void test_menu_voices(const std::filesystem::path& data) {
     CHECK(game.menu() && game.menu()->options());
     CHECK(audio->is_sfx_playing(OptionsScreen::kRegretOpenSound));
     audio->stop_all();
-    game.key(0x01, false, true, 0, 0x1B);
-    game.key(0x01, false, false, 0);
+    // Port addition: "Enhancements" (regret_voices.hpp), about 0.91 s, when its
+    // window opens (the button left of "quit").
+    const auto enh = audio->flex().sample(audio->enhancements_voice);
+    CHECK(audio->enhancements_voice != 0 && enh && enh->rate == kRegretVoiceRate);
+    if (enh) {
+        std::uint32_t fnv = 0x811C9DC5;
+        for (const std::int8_t s : enh->pcm) fnv = (fnv ^ static_cast<std::uint8_t>(s)) * 0x01000193;
+        std::printf("enhancements voice: %zu samples, fnv %08X\n", enh->pcm.size(), static_cast<unsigned>(fnv));
+        CHECK(enh->pcm.size() > 9800 && enh->pcm.size() < 10300);
+    }
+    game.mouse_move(440, 330);
+    game.mouse_button(1, true, 440, 330);
+    game.mouse_button(1, false, 440, 330);
+    CHECK(audio->is_sfx_playing(audio->enhancements_voice));
+    audio->stop_all();
+    for (int i = 0; i < 2; ++i) {  // the window ("Options menu" again), then the options screen
+        game.key(0x01, false, true, 0, 0x1B);
+        game.key(0x01, false, false, 0);
+        if (i == 0) {
+            CHECK(game.menu() && game.menu()->options() && !game.menu()->options()->enhancements());
+            CHECK(audio->is_sfx_playing(OptionsScreen::kRegretOpenSound));
+            audio->stop_all();
+        }
+    }
     CHECK(game.menu() && !game.menu()->options());
     CHECK(audio->is_sfx_playing(MainMenu::kRegretSound));
+}
+
+// The German data has its own voice: no "Enhancements" cut from it.
+void test_no_enhancements_voice_in_german(const std::filesystem::path& data) {
+    const std::filesystem::path de = data.parent_path() / "data_de" / "SOUND" / "SOUND.FLX";
+    if (!std::filesystem::exists(de)) return;
+    CHECK(enhancements_voice_pcm(SoundFlex::open(de)).empty());
 }
 
 // The online part of the main menu in every language: the NEWS button holds
@@ -1806,6 +1835,7 @@ int main(int argc, char** argv) {
         test_load_screen(data);
         test_help_screen(data);
         test_menu_voices(data);
+        test_no_enhancements_voice_in_german(data);
     } catch (const std::exception& e) {
         std::fprintf(stderr, "FAIL: exception: %s\n", e.what());
         ++failures;

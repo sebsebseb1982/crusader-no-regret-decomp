@@ -89,6 +89,7 @@ add_library(crusader_engine
   src/engine/audio/music.cpp
   src/engine/audio/sound_manager.cpp
   src/engine/audio/sound_sources.cpp
+  src/engine/audio/regret_voices.cpp
   src/engine/world/world.cpp
   src/engine/world/item_search.cpp
   src/engine/world/actor_anim.cpp
