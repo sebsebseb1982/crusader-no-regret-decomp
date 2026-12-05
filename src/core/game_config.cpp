@@ -53,7 +53,7 @@ constexpr std::string_view kEnhancementKeys[] = {
     "followplayer", "directionalmove", "viewzoom", "smoothscaling", "lighting", "volumetricsmoke", "flashlight",
     "ceilinglights", "ambientlight", "nativeresolution", "autosave", "directionalaim", "drawonaim", "preciseaim",
     "togglerun", "impactmarks", "bloodmarks", "goremode", "casings", "barrelleaks", "glassdebris", "lasersight", "lasercolor", "remainsloot",
-    "language", "vibration", "vibrationintensity", "lightingquality"
+    "language", "vibration", "vibrationintensity", "lightingquality", "christmas"
 };
 
 // "lightingquality": low, medium, high (GameConfig::lighting_quality).
@@ -154,6 +154,7 @@ GameConfig GameConfig::parse(std::string_view text) {
         else if (key == "togglerun") c.toggle_run = value == "true";
         else if (key == "impactmarks") c.impact_marks = value == "true";
         else if (key == "bloodmarks") c.blood_marks = value == "true";
+        else if (key == "christmas") c.christmas = value != "false";
         else if (key == "checkupdates") c.check_updates = value == "false" ? 0 : value == "true" ? 1 : -1;
         else if (key == "newsread") c.news_read = std::max<long long>(std::atoll(std::string(value).c_str()), 0);
         else if (key == "newsseen") {
@@ -280,6 +281,8 @@ std::string GameConfig::text() const {
     else out.erase("volumetricsmoke");
     if (check_updates >= 0) out.set("checkupdates", check_updates ? "true" : "false");
     else out.erase("checkupdates");
+    if (!christmas) out.set("christmas", "false");
+    else out.erase("christmas");
     if (news_read > 0) out.set("newsread", std::to_string(news_read));
     else out.erase("newsread");
     if (!news_seen.empty()) {

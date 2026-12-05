@@ -212,7 +212,7 @@ void MainMenu::draw(Surface8& screen) const {
             s->frames()[0].draw(screen, at.x, at.y);
         }
     }
-    if (res_.christmas_hat) draw_christmas_hat(screen, regret_data());
+    if (res_.christmas_hat && (!res_.config || res_.config->christmas)) draw_christmas_hat(screen, regret_data());
     for (int i = 0; i < kButtons; ++i) {
         const Shape* s = gumps_->get(static_cast<std::uint16_t>(kFirstButton + i));
         const std::size_t frame = i == *selected_ ? 1 : 0;

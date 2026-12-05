@@ -1298,6 +1298,10 @@ void Game::update(std::uint32_t elapsed_us) {
         world_->set_precise_aim(config_.precise_aim);
         world_->set_remains_loot(config_.remains_loot);
     }
+    // The CHRISTMAS MODE option (GameConfig::christmas) silences the Christmas
+    // music of 24 to 31 December too: the next track is the map's own. The
+    // joke code's music (Music::force_christmas) stays.
+    if (audio_) audio_->music.set_christmas(christmas_ && config_.christmas);
     // The right stick aims for whichever NPC is controlled (a robot taken over
     // too), with the fire key's conditions (CombatControl::handle_key): not
     // for a dead NPC, nor for the player held in stasis.

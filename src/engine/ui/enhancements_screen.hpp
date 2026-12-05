@@ -35,7 +35,8 @@
 //   language of the port's texts, auto (the data's), then the others offered
 //   (language.hpp), in turn, and "nouveautes en ligne" (GameConfig::
 //   check_updates): the update notice and news of the main menu
-//   (news_screen.hpp);
+//   (news_screen.hpp), and "mode noel" (GameConfig::christmas): the
+//   Christmas mode of 24 to 31 December (christmas_hat.hpp);
 // - "triche": "butin des restes" (GameConfig::remains_loot): an enemy burnt,
 //   blown apart or vaporised drops its loot beside its remains
 //   (death_loot.hpp).
@@ -87,7 +88,7 @@ public:
         // Effects.
         Impact, Blood, Casings, BarrelLeaks, GlassDebris, LaserSight, LaserColour,
         // Game.
-        Autosave, Language, Online,
+        Autosave, Language, Online, Christmas,
         // Cheats.
         RemainsLoot,
         // Last on every page.
