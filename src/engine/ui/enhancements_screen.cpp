@@ -91,8 +91,10 @@ std::string quality_label(int quality) {
 constexpr Entry kEffectsEntries[] = {Entry::Impact,      Entry::Blood,       Entry::Casings,
                                      Entry::BarrelLeaks, Entry::GlassDebris, Entry::LaserSight,
                                      Entry::LaserColour, Entry::Back};
-constexpr Entry kGameEntries[] = {Entry::Autosave, Entry::Language, Entry::Online,
-                                  Entry::Christmas, Entry::Back};
+constexpr Entry kGameEntries[] = {Entry::Autosave, Entry::Language, Entry::Online, Entry::Back};
+// From 24 to 31 December (EnhancementsScreen::set_christmas_option).
+constexpr Entry kGameEntriesChristmas[] = {Entry::Autosave, Entry::Language, Entry::Online, Entry::Christmas,
+                                           Entry::Back};
 constexpr Entry kCheatsEntries[] = {Entry::RemainsLoot, Entry::Back};
 
 // The name of a row that opens something (a page, the controller screen,
@@ -127,6 +129,12 @@ Page page_of(Entry entry) {
 
 }  // namespace
 
+bool EnhancementsScreen::christmas_option_ = false;
+
+void EnhancementsScreen::set_christmas_option(bool on) { christmas_option_ = on; }
+
+bool EnhancementsScreen::christmas_option() { return christmas_option_; }
+
 EnhancementsScreen::EnhancementsScreen(const FontSet& fonts, GameConfig& config, int& pad_focus,
                                        std::function<void()> vibration_preview)
     : fonts_(&fonts), config_(&config), pad_focus_(&pad_focus), vibration_preview_(std::move(vibration_preview)) {}
@@ -137,7 +145,7 @@ std::span<const EnhancementsScreen::Entry> EnhancementsScreen::entries() const {
     case Page::Controls: return kControlsEntries;
     case Page::Display: return kDisplayEntries;
     case Page::Effects: return kEffectsEntries;
-    case Page::Game: return kGameEntries;
+    case Page::Game: return christmas_option_ ? std::span<const Entry>(kGameEntriesChristmas) : std::span<const Entry>(kGameEntries);
     case Page::Cheats: return kCheatsEntries;
     default: return kMainEntries;
     }

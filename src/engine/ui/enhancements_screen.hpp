@@ -36,7 +36,8 @@
 //   (language.hpp), in turn, and "nouveautes en ligne" (GameConfig::
 //   check_updates): the update notice and news of the main menu
 //   (news_screen.hpp), and "mode noel" (GameConfig::christmas): the
-//   Christmas mode of 24 to 31 December (christmas_hat.hpp);
+//   Christmas mode of 24 to 31 December (christmas_hat.hpp), offered only
+//   then (set_christmas_option);
 // - "triche": "butin des restes" (GameConfig::remains_loot): an enemy burnt,
 //   blown apart or vaporised drops its loot beside its remains
 //   (death_loot.hpp).
@@ -132,6 +133,10 @@ public:
     const GamepadScreen* gamepad() const { return pad_.get(); }
     const KeyboardScreen* keyboard() const { return keys_.get(); }
     Rect row_rect(int row) const;
+    // Offers CHRISTMAS MODE on the GAME page: only from 24 to 31 December
+    // (is_christmas) or with --christmas, when it changes something.
+    static void set_christmas_option(bool on);
+    static bool christmas_option();
 
 private:
     void activate(int row);
@@ -148,6 +153,7 @@ private:
     std::unique_ptr<GamepadScreen> pad_;
     int keys_focus_ = 0;
     std::unique_ptr<KeyboardScreen> keys_;
+    static bool christmas_option_;
 };
 
 }  // namespace crusader

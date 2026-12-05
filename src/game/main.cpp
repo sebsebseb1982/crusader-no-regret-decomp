@@ -541,6 +541,7 @@ int main(int argc, char** argv) {
             const bool december = christmas || (known && is_christmas(date));
             if (Audio* audio = game.audio()) audio->music.set_christmas(december);
             game.set_christmas(december);
+            EnhancementsScreen::set_christmas_option(december);
         }
         game.set_port_version(port_version);
         // The online news and update notice (port addition): in play, from
