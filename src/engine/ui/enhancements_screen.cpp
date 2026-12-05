@@ -309,7 +309,11 @@ void EnhancementsScreen::draw(Surface8& screen) const {
             break;
         case Entry::LaserColour:
             name = tr("LASER COLOUR");
-            value = config_->laser_colour == 1 ? tr("GREEN") : tr("RED");
+            switch (config_->laser_colour) {
+            case 1: value = tr("GREEN"); break;
+            case 2: value = tr("BLUE"); break;
+            default: value = tr("RED"); break;
+            }
             break;
         case Entry::Autosave:
             name = tr("AUTOSAVE");
@@ -418,7 +422,7 @@ void EnhancementsScreen::activate(int row) {
     case Entry::BarrelLeaks: config_->barrel_leaks = !config_->barrel_leaks; break;
     case Entry::GlassDebris: config_->glass_debris = !config_->glass_debris; break;
     case Entry::LaserSight: config_->laser_sight = !config_->laser_sight; break;
-    case Entry::LaserColour: config_->laser_colour = config_->laser_colour == 1 ? 0 : 1; break;
+    case Entry::LaserColour: config_->laser_colour = (config_->laser_colour + 1) % 3; break;
     case Entry::Autosave: config_->autosave = !config_->autosave; break;
     case Entry::RemainsLoot: config_->remains_loot = !config_->remains_loot; break;
     case Entry::Language: {
@@ -463,7 +467,7 @@ void EnhancementsScreen::key(std::uint16_t code) {
         }
         if (on_ambient) config_->ambient_light = std::max(config_->ambient_light - 5, 0);
         if (on_quality) config_->lighting_quality = std::clamp(config_->lighting_quality - 1, 0, 2);
-        if (on_laser_colour) config_->laser_colour = 0;
+        if (on_laser_colour) config_->laser_colour = (config_->laser_colour + 2) % 3;
         break;
     case gump_key::kRight:
     case '6':
@@ -473,7 +477,7 @@ void EnhancementsScreen::key(std::uint16_t code) {
         }
         if (on_ambient) config_->ambient_light = std::min(config_->ambient_light + 5, 100);
         if (on_quality) config_->lighting_quality = std::clamp(config_->lighting_quality + 1, 0, 2);
-        if (on_laser_colour) config_->laser_colour = 1;
+        if (on_laser_colour) config_->laser_colour = (config_->laser_colour + 1) % 3;
         break;
     case gump_key::kUp:
     case '8': focus_ = std::max(focus_ - 1, 0); break;
