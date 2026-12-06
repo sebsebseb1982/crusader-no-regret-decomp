@@ -1297,7 +1297,7 @@ void test_online_menu(const std::filesystem::path& data) {
     const MainMenu* m = game.menu();
     CHECK(m && m->updates_question() && m->updates_question()->yes_focused());
     if (!m) return;
-    CHECK(!m->has_news() && m->update_line().x1 < m->update_line().x0);
+    CHECK(!m->has_news() && !m->has_update());
     press(game, 0x4D, true);
     CHECK(m->updates_question() && !m->updates_question()->yes_focused());
     press(game, 0x1C, false, 0x0D);
@@ -1319,17 +1319,46 @@ void test_online_menu(const std::filesystem::path& data) {
     CHECK(game.latest_release() && game.news().size() == 2);  // tomorrow's is not shown yet
     CHECK(m->has_news() && !game.news().empty() && game.news()[0].title == "HIER");
 
-    // The update notice: a press opens the release's page.
-    const MainMenu::Rect line = m->update_line();
-    CHECK(line.x1 > line.x0 && line.y0 > 360 && line.y1 < 438);
+    // The update and news buttons, side by side in the black band above the
+    // background (from y 75 in No Regret).
+    const MainMenu::Rect line = m->button(MainMenu::kUpdate);
+    const MainMenu::Rect b = m->button(MainMenu::kNews);
+    CHECK(m->has_update() && line.x1 > line.x0 && line.y0 == b.y0 && line.y1 == b.y1 && b.y1 < 75);
+    CHECK(line.x1 < b.x0 && b.x0 - line.x1 < 20 && line.x0 > 0);
+    if (const char* shots = std::getenv("TRAIL_SHOTS")) {
+        Surface8 screen(Game::kScreenWidth, Game::kScreenHeight);
+        game.render(screen);
+        write_png(std::filesystem::path(shots) / "menu-online-buttons.png", screen, game.palette());
+    }
+    // Each with its icon left of its text: lit pixels in the frame before it.
+    {
+        Surface8 screen(Game::kScreenWidth, Game::kScreenHeight);
+        game.render(screen);
+        for (const MainMenu::Rect& r : {line, b}) {
+            int lit = 0;
+            for (int y = r.y0 + 4; y <= r.y1 - 4; ++y)
+                for (int x = r.x0 + 4; x <= r.x0 + 26; ++x) lit += screen.row(y)[x] == menu_colour::kDimGreen;
+            CHECK(lit >= 20);
+        }
+    }
+    // The update: a press opens the release's page.
     game.mouse_button(true, (line.x0 + line.x1) / 2, (line.y0 + line.y1) / 2);
     game.mouse_button(false, (line.x0 + line.x1) / 2, (line.y0 + line.y1) / 2);
+    CHECK(opened == "https://example.org/r" && m->selected() == MainMenu::kUpdate);
+    // Keys: right to the news, left back, down to "options", up to the news.
+    press(game, 0x4D, true);
+    CHECK(m->selected() == MainMenu::kNews);
+    press(game, 0x4B, true);
+    CHECK(m->selected() == MainMenu::kUpdate);
+    opened.clear();
+    press(game, 0x1C, false, 0x0D);
     CHECK(opened == "https://example.org/r");
+    press(game, 0x50, true);
+    CHECK(m->selected() == MainMenu::kOptions);
+    press(game, 0x48, true);
+    CHECK(m->selected() == MainMenu::kNews);
 
-    // The news button, in the black band above the background, with the red
-    // disc of the 2 news not read on its corner.
-    const MainMenu::Rect b = m->button(MainMenu::kNews);
-    CHECK(b.y1 < 120 && b.x0 > 320);
+    // The red disc of the 2 news not read on the news button's corner.
     auto reds = [&] {
         Surface8 screen(Game::kScreenWidth, Game::kScreenHeight);
         game.render(screen);
@@ -1360,10 +1389,10 @@ void test_online_menu(const std::filesystem::path& data) {
 
     // Switched off in the enhancements window: no notice, no news.
     game.config().check_updates = 0;
-    CHECK(!m->has_news() && m->update_line().x1 < m->update_line().x0);
+    CHECK(!m->has_news() && !m->has_update());
 }
 
-// Port addition: the update line installs the new version itself (core/
+// Port addition: the update button installs the new version itself (core/
 // self_update.hpp, the UpdateDialog of news_screen.hpp), from the menu of a
 // launch (no game running), with fake downloads and a scratch install folder.
 void test_self_update_menu(const std::filesystem::path& data) {
@@ -1439,7 +1468,7 @@ void test_self_update_menu(const std::filesystem::path& data) {
         }
     };
     const auto update_line = [](const MainMenu* m) {
-        MainMenu::Rect r = m->update_line();
+        MainMenu::Rect r = m->button(MainMenu::kUpdate);
         r.x0 = (r.x0 + r.x1) / 2;
         r.x1 = r.x0;
         return r;
@@ -1455,7 +1484,7 @@ void test_self_update_menu(const std::filesystem::path& data) {
         return {-1, -1, -2, -2};
     };
 
-    // In a game: the update line opens the page, as before (the program would restart).
+    // In a game: the update button opens the page, as before (the program would restart).
     {
         make_install();
         Game game(data, test_saves(data));
@@ -1463,7 +1492,7 @@ void test_self_update_menu(const std::filesystem::path& data) {
         game.load_save(1);
         press(game, 0x01, false, 0x1B);
         const MainMenu* m = game.menu();
-        CHECK(m && m->update_line().x1 > m->update_line().x0);
+        CHECK(m && m->has_update());
         if (!m) return;
         click(game, update_line(m));
         CHECK(!m->update_dialog() && opened == "https://example.org/r" && downloads == 0);
@@ -1477,7 +1506,7 @@ void test_self_update_menu(const std::filesystem::path& data) {
         make_game(game, false);
         start_menu(game);
         const MainMenu* m = game.menu();
-        CHECK(m && m->update_line().x1 > m->update_line().x0);
+        CHECK(m && m->has_update());
         if (!m) return;
         click(game, update_line(m));
         CHECK(!m->update_dialog() && opened == "https://example.org/r");
@@ -1491,7 +1520,7 @@ void test_self_update_menu(const std::filesystem::path& data) {
         make_game(game, true);
         start_menu(game);
         const MainMenu* m = game.menu();
-        CHECK(m && m->update_line().x1 > m->update_line().x0);
+        CHECK(m && m->has_update());
         if (!m) return;
         click(game, update_line(m));
         const UpdateDialog* d = m->update_dialog();

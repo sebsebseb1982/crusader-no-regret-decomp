@@ -1812,9 +1812,9 @@ void test_no_enhancements_voice_in_german(const std::filesystem::path& data) {
 }
 
 // The online part of the main menu in every language: the NEWS button holds
-// its word, the update line lies in the black band between the picture
-// (down to row 406) and the version lines (438), the update window holds its
-// lines and its buttons, each button its name.
+// its word, the update button its own, left of it in the black band above
+// the picture, the update window holds its lines and its buttons, each
+// button its name.
 struct StubOnline : MenuOnline {
     bool ask() const override { return false; }
     void answer(bool) override {}
@@ -1859,8 +1859,11 @@ void test_online_texts_fit(const std::filesystem::path& data) {
         std::printf("online texts: %s\n", language);
         const MainMenu::Rect news = m->button(MainMenu::kNews);
         CHECK(news.x1 - news.x0 + 1 >= width("NEWS") + 30 && news.x0 > 320);
-        const MainMenu::Rect line = m->update_line();
-        CHECK(line.x0 >= 0 && line.x1 < 640 && line.y0 > 406 && line.y1 < 438);
+        // The update button left of it, in the black band above the picture
+        // (from y 75).
+        const MainMenu::Rect update = m->button(MainMenu::kUpdate);
+        CHECK(update.x1 - update.x0 + 1 >= width("UPDATE TO %s") + 30 && update.x0 >= 10 && update.x1 < news.x0 &&
+              update.y1 < 75);
         Surface8 screen(Game::kScreenWidth, Game::kScreenHeight);
         game.render(screen);
         shot_surface(screen, game.palette(), (std::string("online_menu_") + language + ".png").c_str());

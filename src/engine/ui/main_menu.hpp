@@ -55,18 +55,21 @@
 //   - while the player has not said whether the game may go online, the
 //     menu opens with the UpdatesQuestion over it, which gets every event
 //     until answered (MenuOnline::answer);
-//   - when a newer release of the port is known, a green line above the
-//     version lines, "UPDATE TO x.y.z": a press on it opens the
-//     release's page (MenuOnline::open_release), or, when the game can install
-//     that version itself and no game is running, the UpdateDialog
+//   - in the black band above the background, on the right, framed buttons
+//     with an icon before their text, "UPDATE TO x.y.z" (button 8, an arrow
+//     down: a download) left of "NEWS" (button 7, a "!"), each shown alone
+//     when the other is not;
+//   - "UPDATE TO x.y.z", when a newer release of the port is known, opens
+//     the release's page (MenuOnline::open_release), or, when the game can
+//     install that version itself and no game is running, the UpdateDialog
 //     (MenuOnline::can_install, core/self_update.hpp);
-//   - when there are news, a "NEWS" button (button 8) in the black band
-//     above the background, on the right, with a red disc and the count of
-//     the news not read yet on its corner when there are some. Up from
-//     "options" goes to it, down from it back to "options"; the other keys
-//     do nothing there but Enter (opens it) and Escape. It opens the
+//   - "NEWS", when there are news, with a red disc and the count of the
+//     news not read yet on its corner when there are some, opens the
 //     NewsScreen; once closed, the news are marked read
-//     (MenuOnline::mark_news_read).
+//     (MenuOnline::mark_news_read);
+//   - keys: up from "options" goes to "NEWS" (to "UPDATE" without news),
+//     down from either back to "options", left / right between them; the
+//     other keys do nothing there but Enter (activates) and Escape.
 
 #include "core/surface.hpp"
 #include "engine/ui/credits.hpp"
@@ -92,6 +95,7 @@ public:
     static constexpr std::uint16_t kFirstButton = 58;
     static constexpr int kNewGame = 0, kLoad = 1, kSave = 2, kOptions = 3, kCredits = 4, kQuit = 5, kBack = 6;
     static constexpr int kNews = 7;  // port addition
+    static constexpr int kUpdate = 8;  // port addition
     static constexpr int kRegretSound = 0x1A1;  // the voice naming the menu
 
     struct Rect {
@@ -170,15 +174,17 @@ public:
     // No Regret: the voice naming the menu, once it shows.
     void announce();
     int selected() const { return *selected_; }
-    // kNewGame..kQuit, and kNews.
-    Rect button(int i) const { return i == kNews ? news_button() : buttons_[i]; }
+    // kNewGame..kQuit, and kNews, kUpdate when the menu has them.
+    Rect button(int i) const { return i == kNews ? news_button() : i == kUpdate ? update_button() : buttons_[i]; }
     // Port addition: the news button is shown (there are news).
     bool has_news() const { return res_.online && !res_.online->news().empty(); }
     const UpdatesQuestion* updates_question() const { return question_.get(); }
     const NewsScreen* news_screen() const { return news_.get(); }
     const UpdateDialog* update_dialog() const { return update_.get(); }
-    // The "new version" line, empty when it is not shown.
-    Rect update_line() const;
+    // Port addition: the update button is shown (a newer release is known).
+    bool has_update() const;
+    // The update button, empty when it is not shown.
+    Rect update_button() const;
 
 private:
     void select(int i) { *selected_ = i; }
@@ -203,8 +209,8 @@ private:
     int new_game_difficulty_ = 0;
     // Port addition: the online part.
     void draw_online(Surface8& screen) const;
-    // A key for the news button or its neighbours; true when used.
-    bool news_key(std::uint16_t code);
+    // A key for the update and news buttons or their neighbours; true when used.
+    bool online_key(std::uint16_t code);
     std::unique_ptr<UpdatesQuestion> question_;
     std::unique_ptr<NewsScreen> news_;
     std::unique_ptr<UpdateDialog> update_;
