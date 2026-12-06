@@ -106,6 +106,7 @@ add_library(crusader_engine
   src/engine/world/glass_debris.cpp
   src/engine/world/scenery_debris.cpp
   src/engine/world/christmas_rockets.cpp
+  src/engine/world/christmas_trees.cpp
   src/engine/world/laser_sight.cpp
   src/engine/world/lighting.cpp
   src/engine/world/ceiling_lights.cpp

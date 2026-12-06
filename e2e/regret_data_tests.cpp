@@ -33,6 +33,7 @@
 #include "engine/world/collision.hpp"
 #include "engine/world/inventory.hpp"
 #include "engine/world/ceiling_lights.hpp"
+#include "engine/world/christmas_trees.hpp"
 #include "engine/world/lighting.hpp"
 #include "engine/world/render.hpp"
 #include "engine/world/scenery_debris.hpp"
@@ -1308,6 +1309,72 @@ void test_scenery_debris(const std::filesystem::path& data) {
     }
 }
 
+// The Christmas mode (christmas_trees.hpp): on No Regret's maps too, little
+// trees stand on the desks and tables (the same shapes as No Remorse's),
+// one in two, on the top, and show there. Maps 1 and 2, the camera on the
+// piece of furniture with the most others round it.
+void test_christmas_trees(const std::filesystem::path& data) {
+    int trees_total = 0, furniture_total = 0;
+    double best_seen = 0;
+    for (const int map : {1, 2}) {
+        Game game(data, saves_dir());
+        game.set_christmas(true);
+        game.config().christmas = true;
+        game.config().lighting = false;
+        game.set_start(map, 0x1E);
+        game.new_game(0);
+        for (int f = 0; f < 240; ++f) game.update(kFrameUs);  // the palette faded in
+        World& w = game.world();
+        std::vector<const Item*> pieces;
+        w.for_each([&](const Item& item) {
+            if (!item.parent && !item.off_map && ChristmasTrees::is_furniture(item.shape, item.frame))
+                pieces.push_back(&item);
+        });
+        const Item* busiest = nullptr;
+        std::size_t most = 0;
+        for (const Item* a : pieces) {
+            const auto n = static_cast<std::size_t>(std::count_if(pieces.begin(), pieces.end(), [&](const Item* b) {
+                return std::abs(a->x - b->x) + std::abs(a->y - b->y) < 400 && std::abs(a->z - b->z) < 8;
+            }));
+            if (n > most) most = n, busiest = a;
+        }
+        CHECK(busiest != nullptr);
+        if (!busiest) continue;
+        w.set_camera(busiest->x, busiest->y, busiest->z);
+        Surface8 screen(Game::kScreenWidth, Game::kScreenHeight);
+        game.render(screen);
+        const std::vector<ChristmasTrees::Tree>& trees = game.christmas_trees().trees();
+        ChristmasTrees art;
+        double seen = 0;
+        for (const ChristmasTrees::Tree& t : trees) {
+            const Item* host = w.get(t.host);
+            CHECK(host && ChristmasTrees::is_furniture(host->shape, host->frame));
+            const ShapeFrame& f =
+                art.frame(t.variant, ChristmasTrees::twinkle(t, game.kernel().ticks()), w.state.game_palette);
+            const int sx = ((t.x - t.y) >> 2) - w.state.view_left, sy = ((t.x + t.y) >> 3) - t.z - w.state.view_top;
+            int opaque = 0, same = 0;
+            for (int y = 0; y < f.height; ++y)
+                for (int x = 0; x < f.width; ++x) {
+                    const int c = f.pixel(x, y), px = sx - f.xoff + x, py = sy - f.yoff + y;
+                    if (c < 0 || px < 0 || py < 0 || px >= screen.width || py >= screen.height) continue;
+                    ++opaque;
+                    same += screen.pixels[static_cast<std::size_t>(py) * screen.width + px] == c;
+                }
+            if (opaque > f.width * f.height / 3) seen = std::max(seen, double(same) / opaque);
+        }
+        std::printf("christmas trees: map %d, %zu pieces of furniture, %zu round the camera, %zu trees, seen %.0f%%\n",
+                    map, pieces.size(), most, trees.size(), seen * 100);
+        trees_total += static_cast<int>(trees.size());
+        furniture_total += static_cast<int>(most);
+        best_seen = std::max(best_seen, seen);
+        char name[32];
+        std::snprintf(name, sizeof name, "christmas_trees_%d.png", map);
+        shot_surface(screen, game.palette(), name);
+    }
+    CHECK(trees_total >= 2);
+    CHECK(best_seen > 0.9);
+}
+
 // Port lighting (smoke): No Regret's own machines smoulder once broken, its
 // gas tanks leak. On map 1, the machine BMPC at 41182, 57022 (0x18C: 0 whole,
 // 1 broken) and the computer at 24190, 15518 (0x3E4: 2 whole, 3 broken)
@@ -1842,6 +1909,10 @@ int main(int argc, char** argv) {
         test_spider_mine(data);
         return failures == 0 ? 0 : 1;
     }
+    if (argc > 2 && std::string(argv[2]) == "--christmas-trees") {
+        test_christmas_trees(data);
+        return failures == 0 ? 0 : 1;
+    }
     if (argc > 2 && std::string(argv[2]) == "--wall-guns") {
         test_wall_guns_after_load(data);
         return failures == 0 ? 0 : 1;
@@ -1870,6 +1941,7 @@ int main(int argc, char** argv) {
         test_scenery_debris(data);
         test_editor_level_shows(data);
         test_editor_switch_wall(data);
+        test_christmas_trees(data);
         test_regret_machines_smoulder(data);
         test_pierced_pipes_leak(data);
         test_valve_steam_not_doubled(data);
