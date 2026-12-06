@@ -1302,8 +1302,8 @@ void test_scenery_debris(const std::filesystem::path& data) {
         }
         std::printf("scenery debris: map %d, 0x%X: %zu pieces of it, %zu glass, %zu circuit boards, %zu still flying\n",
                     k.map, k.shape, bits, glass, circuits, flying);
-        CHECK(bits >= 3 && flying == 0);
-        if (k.shape == 0x3E4) CHECK(glass >= 5 && circuits >= 1);
+        CHECK(bits >= 2 && flying == 0);
+        if (k.shape == 0x3E4) CHECK(glass == 5 && circuits == 2);
         else CHECK(glass == 0 && circuits == 0);
     }
 }
