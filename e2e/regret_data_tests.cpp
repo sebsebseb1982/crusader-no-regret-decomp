@@ -35,6 +35,7 @@
 #include "engine/world/ceiling_lights.hpp"
 #include "engine/world/lighting.hpp"
 #include "engine/world/render.hpp"
+#include "engine/world/scenery_debris.hpp"
 #include "engine/world/projectile.hpp"
 #include "game/game.hpp"
 
@@ -1264,6 +1265,49 @@ void test_transformers_broken_together(const std::filesystem::path& data) {
     CHECK(!shared_stays && !far_stays);
 }
 
+// Scenery debris (GameConfig::scenery_debris) with No Regret's data: the
+// computer at 12095, 7759 of map 1 (0x3E4, a shape No Remorse had: 2
+// whole, 3 broken) bursts into glass, electronics and pieces of its sprite;
+// the transformer at 28463, 30479 of map 7 (0x1BF), No Regret's own, into
+// pieces of its sprite only.
+void test_scenery_debris(const std::filesystem::path& data) {
+    using Bit = SceneryDebris::Bit;
+    struct Case {
+        int map;
+        std::uint16_t shape;
+        std::int32_t x, y;
+    };
+    for (const Case& k : {Case{1, 0x3E4, 12095, 7759}, Case{7, 0x1BF, 28463, 30479}}) {
+        Game game(data, saves_dir());
+        game.config().scenery_debris = true;
+        game.set_start(k.map, 0x1E);
+        game.new_game(0);
+        game.update(kFrameUs);
+        World& w = game.world();
+        ObjId id = 0;
+        w.for_each([&](const Item& i) {
+            if (i.shape == k.shape && i.x == k.x && i.y == k.y && !i.parent) id = i.id;
+        });
+        CHECK(id != 0);
+        if (!id) continue;
+        apply_damage(game.kernel(), w, game.animations(), id, 1, 0, 200, 2);
+        for (int f = 0; f < 240; ++f) game.update(kFrameUs);
+        std::size_t bits = 0, glass = 0, circuits = 0, flying = 0;
+        for (const SceneryDebris::Piece& p : game.scenery_debris().pieces()) {
+            if (p.source != k.shape) continue;
+            bits += p.bit == Bit::Fragment;
+            glass += p.bit == Bit::Glass;
+            circuits += p.bit == Bit::Circuit;
+            flying += !p.resting;
+        }
+        std::printf("scenery debris: map %d, 0x%X: %zu pieces of it, %zu glass, %zu circuit boards, %zu still flying\n",
+                    k.map, k.shape, bits, glass, circuits, flying);
+        CHECK(bits >= 3 && flying == 0);
+        if (k.shape == 0x3E4) CHECK(glass >= 5 && circuits >= 1);
+        else CHECK(glass == 0 && circuits == 0);
+    }
+}
+
 // Port lighting (smoke): No Regret's own machines smoulder once broken, its
 // gas tanks leak. On map 1, the machine BMPC at 41182, 57022 (0x18C: 0 whole,
 // 1 broken) and the computer at 24190, 15518 (0x3E4: 2 whole, 3 broken)
@@ -1823,6 +1867,7 @@ int main(int argc, char** argv) {
         test_debris_lies_flat(data);
         test_arcs_and_fires(data);
         test_transformers_broken_together(data);
+        test_scenery_debris(data);
         test_editor_level_shows(data);
         test_editor_switch_wall(data);
         test_regret_machines_smoulder(data);

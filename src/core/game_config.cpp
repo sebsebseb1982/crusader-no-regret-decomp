@@ -52,7 +52,7 @@ Entry entry_of(std::string_view line) {
 constexpr std::string_view kEnhancementKeys[] = {
     "followplayer", "directionalmove", "viewzoom", "smoothscaling", "lighting", "volumetricsmoke", "flashlight",
     "ceilinglights", "ambientlight", "nativeresolution", "autosave", "directionalaim", "drawonaim", "preciseaim",
-    "togglerun", "impactmarks", "bloodmarks", "goremode", "casings", "barrelleaks", "glassdebris", "lasersight", "lasercolor", "remainsloot",
+    "togglerun", "impactmarks", "bloodmarks", "goremode", "casings", "barrelleaks", "glassdebris", "scenerydebris", "lasersight", "lasercolor", "remainsloot",
     "language", "vibration", "vibrationintensity", "lightingquality", "christmas"
 };
 
@@ -171,6 +171,7 @@ GameConfig GameConfig::parse(std::string_view text) {
         else if (key == "casings") c.casings = value == "true";
         else if (key == "barrelleaks") c.barrel_leaks = value == "true";
         else if (key == "glassdebris") c.glass_debris = value == "true";
+        else if (key == "scenerydebris") c.scenery_debris = value == "true";
         else if (key == "lasersight") c.laser_sight = value == "true";
         else if (key == "lasercolor") c.laser_colour = value == "green" ? 1 : value == "blue" ? 2 : 0;
         else if (key == "remainsloot") c.remains_loot = value == "true";
@@ -217,6 +218,7 @@ void GameConfig::set_fresh_install_defaults() {
     casings = true;
     barrel_leaks = true;
     glass_debris = true;
+    scenery_debris = true;
     lighting = true;
     remains_loot = true;
     gore_mode = true;
@@ -267,6 +269,7 @@ std::string GameConfig::text() const {
     out.set("casings", casings ? "true" : "false");
     out.set("barrelleaks", barrel_leaks ? "true" : "false");
     out.set("glassdebris", glass_debris ? "true" : "false");
+    out.set("scenerydebris", scenery_debris ? "true" : "false");
     if (laser_sight) out.set("lasersight", "true");
     else out.erase("lasersight");
     // "lasercolor" (port addition): red by default, written only when another
