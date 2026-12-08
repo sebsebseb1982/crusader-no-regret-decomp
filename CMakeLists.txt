@@ -178,7 +178,10 @@ else()
 endif()
 
 # The game without platform code (testable headless), and its executable.
-add_library(crusader_game src/game/game.cpp)
+add_library(crusader_game src/game/game.cpp src/game/voxel_silencer.cpp src/game/voxel_generator.cpp)
+# The voxel fit compares single-precision sums to thresholds: no fused multiply-add.
+set_source_files_properties(src/game/voxel_generator.cpp PROPERTIES COMPILE_OPTIONS
+  "$<$<CXX_COMPILER_ID:GNU>:-ffp-contract=off>")
 target_link_libraries(crusader_game PUBLIC crusader_engine)
 
 if(WIN32)
@@ -293,6 +296,10 @@ add_executable(core_tests tests/core_tests.cpp)
 target_link_libraries(core_tests PRIVATE crusader_core)
 add_test(NAME core_tests COMMAND core_tests)
 
+add_executable(voxel_tests tests/voxel_tests.cpp)
+target_link_libraries(voxel_tests PRIVATE crusader_game)
+add_test(NAME voxel_tests COMMAND voxel_tests)
+
 # The language files are up to date with the sources (scripts/update_languages.py).
 find_package(Python3 COMPONENTS Interpreter QUIET)
 if(Python3_FOUND)
@@ -360,6 +367,8 @@ if(CRUSADER_GAME_DATA_TESTS)
     add_test(NAME regret_data_tests COMMAND regret_data_tests ${CRUSADER_DATA_DIR})
     # The level editor reads and writes No Regret's maps and globs byte for byte.
     add_test(NAME editor_data_tests COMMAND editor_data_tests ${CRUSADER_DATA_DIR})
+    # The Silencer's voxel library generated from the data (game/voxel_generator.hpp).
+    add_test(NAME voxel_generation_tests COMMAND voxel_tests --generate ${CRUSADER_DATA_DIR})
 endif()
 
 # The German No Regret data (v1.07), when found: the English executable

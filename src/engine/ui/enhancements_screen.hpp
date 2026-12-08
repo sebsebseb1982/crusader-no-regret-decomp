@@ -92,7 +92,7 @@ public:
         // Effects.
         Impact, Blood, Casings, BarrelLeaks, GlassDebris, SceneryDebris, LaserSight, LaserColour,
         // Game.
-        Autosave, Language, Online, Christmas,
+        Autosave, Language, Online, Christmas, VoxelSilencer, AnalogueMovement,
         // Cheats.
         RemainsLoot,
         // Last on every page.

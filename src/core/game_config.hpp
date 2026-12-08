@@ -62,6 +62,15 @@ public:
     // No Remorse's "noweasel" (no movies in Weasel's shop): No Regret neither
     // reads nor writes it, so it stays false.
     bool no_weasel = false;
+    // "voxelsilencer" enables the locally generated Silencer library.
+    bool voxel_silencer = false;
+    bool analogue_movement = false;
+    bool voxel_library_available = false;  // session state, never stored
+    // Session state, never stored: while the library is generated (the option
+    // switched on without one, game/voxel_generator.hpp), how far it is, 0..1,
+    // else -1; and whether the last generation failed.
+    float voxel_generation = -1;
+    bool voxel_generation_failed = false;
     // Port addition, written only when set: "followplayer", the camera keeps
     // the controlled NPC at the centre of the screen.
     bool follow_player = false;

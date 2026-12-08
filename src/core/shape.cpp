@@ -85,6 +85,7 @@ ShapeLayout layout_for_archive(const std::string& filename) {
 // (1378:0105); No Regret's (1370:0105) no longer does.
 int ShapeFrame::pixel(int fx, int fy) const {
     if (fx < 0 || fy < 0 || fx >= width || fy >= height) return -1;
+    if (!live_pixels.empty()) return live_pixels[static_cast<std::size_t>(fy) * width + fx];
     std::size_t p = lines[fy];
     int lx = 0;
     while (lx < width) {
@@ -105,6 +106,7 @@ int ShapeFrame::pixel(int fx, int fy) const {
 
 // @orig none: consistency check for the tools
 bool ShapeFrame::runs_match_width() const {
+    if (!live_pixels.empty()) return live_pixels.size() == static_cast<std::size_t>(width) * height;
     for (int ly = 0; ly < height; ++ly) {
         std::size_t p = lines[ly];
         int lx = 0;
@@ -136,6 +138,20 @@ bool ShapeFrame::runs_match_width() const {
 void ShapeFrame::draw(Surface8& dst, int x, int y, bool mirrored, const XformTable* xform) const {
     const int top = y - yoff;
     const int left = mirrored ? x + xoff - (width - 1) : x - xoff;
+
+    if (!live_pixels.empty()) {
+        for (int sy = std::max(0, top); sy < std::min(dst.height, top + height); ++sy) {
+            for (int sx = std::max(0, left); sx < std::min(dst.width, left + width); ++sx) {
+                const int fx = mirrored ? left + width - 1 - sx : sx - left;
+                const int index = pixel(fx, sy - top);
+                if (index < 0) continue;
+                const auto color = static_cast<std::uint8_t>(index);
+                auto& out = dst.row(sy)[sx];
+                out = xform ? xform->blend(color, out) : color;
+            }
+        }
+        return;
+    }
 
     for (int ly = 0; ly < height; ++ly) {
         const int sy = top + ly;

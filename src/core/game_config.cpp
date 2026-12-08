@@ -53,7 +53,8 @@ constexpr std::string_view kEnhancementKeys[] = {
     "followplayer", "directionalmove", "viewzoom", "smoothscaling", "lighting", "volumetricsmoke", "flashlight",
     "ceilinglights", "ambientlight", "nativeresolution", "autosave", "directionalaim", "drawonaim", "preciseaim",
     "togglerun", "impactmarks", "bloodmarks", "goremode", "casings", "barrelleaks", "glassdebris", "scenerydebris", "lasersight", "lasercolor", "remainsloot",
-    "language", "vibration", "vibrationintensity", "lightingquality", "christmas"
+    "language", "vibration", "vibrationintensity", "lightingquality", "christmas",
+    "voxelsilencer", "analoguemovement"
 };
 
 // "lightingquality": low, medium, high (GameConfig::lighting_quality).
@@ -176,6 +177,8 @@ GameConfig GameConfig::parse(std::string_view text) {
         else if (key == "lasercolor") c.laser_colour = value == "green" ? 1 : value == "blue" ? 2 : 0;
         else if (key == "remainsloot") c.remains_loot = value == "true";
         else if (key == "language") c.language = value;
+        else if (key == "voxelsilencer") c.voxel_silencer = value == "true";
+        else if (key == "analoguemovement") c.analogue_movement = value == "true";
         else if (key == "fullscreen") c.fullscreen = value == "true";
         else if (key == "vibration") c.vibration = value != "false";
         else if (key == "vibrationintensity") c.vibration_intensity = std::clamp(number(value), 0, 100);
@@ -309,6 +312,10 @@ std::string GameConfig::text() const {
     out.set("remainsloot", remains_loot ? "true" : "false");
     if (!language.empty()) out.set("language", language);
     else out.erase("language");
+    if (voxel_silencer) out.set("voxelsilencer", "true");
+    else out.erase("voxelsilencer");
+    if (analogue_movement) out.set("analoguemovement", "true");
+    else out.erase("analoguemovement");
     if (fullscreen) out.set("fullscreen", "true");
     else out.erase("fullscreen");
     if (!vibration) out.set("vibration", "false");
