@@ -368,6 +368,21 @@ void check_config() {
     check(kbad.keys.inputs[0] == 17 && kbad.keys.inputs[1] == kInputNone && kbad.keys.inputs[2] == kInputNone &&
               kbad.keys.inputs[3] == kInputNone && kbad.keys.inputs[4] == KeySettings{}.inputs[4],
           "config keys invalid inputs dropped, short list keeps defaults");
+    // No Remorse issue #57: the drop weapon action (Ctrl + L) and the wheel's inputs are kept.
+    check(KeySettings{}.inputs[kKeyDropWeapon] == kInputNone &&
+              modifier_action(kKeyActions[kKeyDropWeapon].modifier) == kKeyCtrl &&
+              kKeyActions[kKeyDropWeapon].scancode == 0x26,
+          "keys drop weapon is Ctrl + L");
+    p.keys = KeySettings{};
+    p.keys.assign(kKeyDropWeapon, 0x22);
+    p.keys.assign(kKeyPrevWeapon, kInputMouse + kMouseWheelUp);
+    p.keys.assign(kKeyNextWeapon, kInputMouse + kMouseWheelDown);
+    const GameConfig kw = GameConfig::parse(p.text());
+    check(kw.keys.inputs == p.keys.inputs && kw.keys.action_of(kInputMouse + kMouseWheelDown) == kKeyNextWeapon,
+          "config keys wheel and drop round trip");
+    check(input_label(kInputMouse + kMouseWheelUp) == "MOUSE WHEEL UP" &&
+              input_label(kInputMouse + kMouseWheelDown) == "MOUSE WHEEL DOWN",
+          "wheel names");
     p.keys = KeySettings{};
     check(p.text().find("keymap") == std::string::npos, "config keys erased when back to defaults");
     check(input_label(0x11) == "W" && input_label(0x39) == "SPACE" && input_label(0xCB) == "LEFT ARROW" &&

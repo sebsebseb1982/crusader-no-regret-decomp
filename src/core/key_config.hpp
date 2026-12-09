@@ -14,7 +14,8 @@
 //
 // An input is a number: a key's PC set 1 scancode, + 0x80 for an E0 key
 // (arrows, right Ctrl...); 0x100 + n for mouse button n (1 left, 2 right,
-// 3 middle, 4 and 5 the side buttons); 0 for none.
+// 3 middle, 4 and 5 the side buttons, 6 wheel up, 7 wheel down: a turn of the
+// wheel is a press and a release at once); 0 for none.
 
 #include "core/pad_config.hpp"
 
@@ -25,7 +26,8 @@ namespace crusader {
 
 constexpr int kInputNone = 0;
 constexpr int kInputMouse = 0x100;
-constexpr int kMouseButtons = 5;
+constexpr int kMouseButtons = 7;
+constexpr int kMouseWheelUp = 6, kMouseWheelDown = 7;
 
 constexpr int key_input(int scancode, bool extended) { return (scancode & 0x7F) | (extended ? 0x80 : 0); }
 constexpr bool is_mouse_input(int input) { return input > kInputMouse && input <= kInputMouse + kMouseButtons; }
@@ -39,8 +41,14 @@ enum KeyActionId : int {
     kKeyRun, kKeyRollLeft, kKeyRollRight, kKeyStepLeft, kKeyStepRight, kKeyCrouch, kKeyFrontRoll,
     kKeyJump, kKeyPrevWeapon, kKeyNextWeapon, kKeyPrevItem, kKeyNextItem, kKeyUseItem, kKeyMedkit,
     kKeySelect, kKeyConfirm, kKeyFlashlight, kKeyDetonate,
+    // Ctrl + L, the active weapon dropped (No Remorse issue #57): with L on
+    // another key (the flashlight) the combination can be moved to a key of its own.
+    kKeyDropWeapon,
     kKeyActionCount,
 };
+
+// L, with Ctrl: the original's drop of the active weapon (Ctrl + D uses the datalink).
+constexpr std::uint8_t kScDrop = 0x26;
 
 // The keys they send: those of the controller's actions (the same labels),
 // and the original's three modifiers, Shift (run), Ctrl (roll, kneel) and Alt
@@ -72,6 +80,7 @@ constexpr std::array<PadAction, kKeyActionCount> kKeyActions = {{
     kPadActions[kPadConfirm],
     kPadActions[kPadFlashlight],
     kPadActions[kPadDetonate],
+    {"DROP WEAPON", kScDrop, false, 0, kScCtrl},
 }};
 
 // The action of `modifier` (a PadAction's modifier scancode), -1 for none.

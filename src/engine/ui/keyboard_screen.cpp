@@ -48,8 +48,11 @@ std::string KeyboardScreen::value_of(int action) const {
     const PadAction& k = kKeyActions[static_cast<std::size_t>(action)];
     const int modifier = modifier_action(k.modifier);
     const int plain = plain_action(k.scancode, k.extended);
-    if (modifier < 0 || plain < 0) return tr("NONE");
-    const int a = keys.inputs[static_cast<std::size_t>(modifier)], b = keys.inputs[static_cast<std::size_t>(plain)];
+    if (modifier < 0) return tr("NONE");
+    // A key that is no action's (a combination's own key) is its own while no action has it.
+    const int own = crusader::key_input(k.scancode, k.extended);
+    const int a = keys.inputs[static_cast<std::size_t>(modifier)];
+    const int b = plain >= 0 ? keys.inputs[static_cast<std::size_t>(plain)] : keys.action_of(own) < 0 ? own : kInputNone;
     if (a == kInputNone || b == kInputNone) return tr("NONE");
     // The modifier on its own key is named short ("CTRL", not "CTRL GAUCHE"), for room.
     const PadAction& m = kKeyActions[static_cast<std::size_t>(modifier)];
