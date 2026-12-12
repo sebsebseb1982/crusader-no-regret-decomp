@@ -120,7 +120,10 @@ void render(const World& world, ShapeCache& shapes, const XformTable& xform, con
     v.opt.ambient = kAmbient[v.ambient];
     const int left = ((camera.x - camera.y) >> 2) - kW / 2;
     const int top = (((camera.x + camera.y) >> 3) - camera.z) - kH / 2;
-    const auto list = build_display_list(world, shapes, View{left, top}, kW, kH);
+    auto list = build_display_list(world, shapes, View{left, top}, kW, kH);
+    // As in the game (No Remorse issue #37): lit, the jets of steam are volumetric
+    // steam, their sprites left out.
+    if (v.lit && v.opt.smoke && v.opt.jet_steam) WorldLighting::drop_jet_sprites(list);
     Surface8 screen(kW, kH);
     draw_display_list(screen, list, &xform);
     lighting.capture(world, list, screen, left, top, palette, v.opt, v.ticks++);

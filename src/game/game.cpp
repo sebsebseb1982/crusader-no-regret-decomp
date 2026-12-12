@@ -3539,6 +3539,10 @@ void Game::render_view(Surface8& screen, RenderStats* stats, bool keep_view) {
                                        kernel_->ticks(), glass);
     auto list = build_display_list(*world_, shapes_, View{s.view_left, s.view_top}, screen.width, screen.height, stats,
                                    &glass);
+    // No Remorse issue #37: with the volumetric steam (volumetric_smoke), the jets of
+    // steam do not show their sprites (shaded badly by their box faces), only
+    // the fog.
+    if (config_.lighting && config_.volumetric_smoke && enhanced) WorldLighting::drop_jet_sprites(list);
     // Port addition (the Christmas mode): the rockets in flight are baubles,
     // the energy shots candy canes.
     if (christmas_on()) christmas_rockets_.dress(list, world_->state.game_palette, kernel_->ticks());

@@ -131,6 +131,8 @@ struct LightingOptions {
     bool player_lamp = true;     // the Silencer's lamp (item 1): a beam in front of him
     std::optional<float> player_lamp_heading;  // continuous direction units, 16 per turn
     bool smoke = true;           // explosions and shots leave smoke, broken electric things smoulder
+    bool jet_steam = true;       // the game's jets of steam are volumetric fog instead of their
+                                 // sprites (No Remorse issue #37: the sprites' box faces shaded badly)
     bool liquids = true;         // liquids glow green and steam (the steam with smoke)
     // Port addition (christmas_rockets.hpp): the rockets in flight are
     // Christmas baubles, without exhaust light nor trail of smoke, and the
@@ -177,6 +179,7 @@ struct PuffState {
     float time;     // seconds since birth (noise animation)
     float feature;  // size of the noise's features
     float emit = 0; // green glow of a liquid's steam
+    float floor = 0; // least of the noise: steam without holes (the jets')
 };
 
 // Everything a GPU needs to shade a frame (WorldLighting::shade).
@@ -279,6 +282,11 @@ public:
     bool captured() const { return width_ > 0; }
     void forget() { width_ = height_ = 0; }
 
+    // Takes the jets of steam out of a display list: with opt.jet_steam their
+    // volumetric steam replaces their sprites (No Remorse issue #37). Before drawing
+    // the list, so that no frame shows a sprite (the first after a load).
+    static void drop_jet_sprites(std::vector<DrawItem>& list);
+
     // The lit picture (0xAARRGGBB, `screen` size) of `screen`: its pixels
     // still showing the captured world are lit, the others shown as they are.
     // False (nothing written) when the capture does not fit `screen`.
@@ -360,9 +368,10 @@ private:
     void gather_occluders(const World& world);
     void gather_liquids(const World& world);
     void liquid_lights(std::vector<PointLight>& lights) const;
-    void gather_jets(const World& world);
+    void gather_jets(const World& world, const LightingOptions& opt);
     bool by_jet(const Vec3& p) const;
     void steam(std::vector<PuffState>& out) const;
+    void jet_steam(std::vector<PuffState>& out) const;
     void smoulder(std::vector<PuffState>& out) const;
     std::optional<std::pair<float, float>> hole(std::uint16_t shape, std::uint32_t frame, std::uint32_t whole) const;
     void spawn_smoke(const World& world);
@@ -436,8 +445,30 @@ private:
         bool steams;
     };
     std::vector<Liquid> liquids_;
-    // The game's jets of steam around the view, open or shut: their boxes.
-    std::vector<std::pair<Vec3, Vec3>> jets_;
+    // The game's jets of steam around the view, open or shut: their boxes
+    // (lighting space), their item, and the sprite it shows (the frame of its
+    // animation, its anchor in world units), when drawn.
+    struct Jet {
+        Vec3 lo, hi;
+        ObjId id = 0;
+        bool shown = false;
+        bool mirrored = false;
+        std::uint16_t shape = 0;
+        std::uint32_t frame = 0;
+        std::int32_t x = 0, y = 0, z = 0;
+    };
+    std::vector<Jet> jets_;
+    // A jet's sprite frame cut in cells of kJetCell pixels (jet_cells): each
+    // cell's covered share and the middle of its covered pixels, from the
+    // anchor (unmirrored), and their brightness.
+    struct JetCell {
+        float x, y, cover, lum;
+    };
+    const std::vector<JetCell>& jet_cells(std::uint16_t shape, std::uint32_t frame) const;
+    mutable std::unordered_map<std::uint32_t, std::vector<JetCell>> jet_cells_;
+    // The ids of the jets of the capture, their sprites left out of it (opt.jet_steam)
+    // when the list still has them (drop_jet_sprites).
+    std::vector<ObjId> hidden_jets_;
 
     // Smoke.
     std::vector<SmokePuff> puffs_;
