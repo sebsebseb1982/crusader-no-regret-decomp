@@ -28,8 +28,8 @@
 // Christmas music, the menu's hat, christmas_rockets.hpp).
 // --perf shows the performance overlay from the start (F11 switches it in
 // play): where a frame's time goes, the 3D lighting's part step by step.
-// --original shows the original display (F12 switches it in play: the
-// display enhancements hidden, Game::toggle_original_view).
+// --original starts with the original game (F12 switches it in play: every
+// enhancement off, Game::toggle_original_view).
 // Self-update (core/self_update.hpp): the update button of the main menu installs
 // the new version and restarts the game. --port-version V makes the program
 // believe it is that version (to test with --online-from, whose DIR then also
@@ -388,7 +388,7 @@ int main(int argc, char** argv) {
     bool lighting = false;  // --lighting: the 3D lighting on for this run (GameConfig::lighting)
     bool cpu_lighting = false;  // --cpu-lighting: the 3D lighting on the processor, not the GPU
     bool perf = false;          // --perf: the performance overlay shown from the start (F11 switches it)
-    bool original_view = false; // --original: the original display (F12 in play), for before / after pictures
+    bool original_view = false; // --original: the original game (F12 in play), for before / after pictures
     bool laurie = false;
     double gamma = 1.0;
     std::int32_t scroll_x = 0, scroll_y = 0;
@@ -761,13 +761,13 @@ int main(int argc, char** argv) {
         auto fit_screen = [&]() {
             int w = 0, h = 0;
             presenter.output_size(&w, &h);
-            if (classic || !game.config().native_resolution) w = Game::kScreenWidth, h = Game::kScreenHeight;
+            if (classic || !game.played_config().native_resolution) w = Game::kScreenWidth, h = Game::kScreenHeight;
             // Pixel size in hundredths: the biggest the window allows (x1 at least), then
             // the one chosen (x1.5 fits a 1360 x 768 screen, where the whole multiple is 1).
             const int limit = std::max(100, std::min(w * 100 / Game::kScreenWidth, h * 100 / Game::kScreenHeight));
             game.set_view_zoom_limit(limit);
             int scale = limit / 100 * 100;  // AUTO: whole multiples only
-            if (const int zoom = game.config().view_zoom_pct) scale = zoom <= limit ? zoom : scale;
+            if (const int zoom = game.played_config().view_zoom_pct) scale = zoom <= limit ? zoom : scale;
             const int vw = std::max(Game::kScreenWidth, w * 100 / scale), vh = std::max(Game::kScreenHeight, h * 100 / scale);
             if (vw != screen.width || vh != screen.height) {
                 screen = Surface8(vw, vh);
@@ -910,8 +910,8 @@ int main(int argc, char** argv) {
             gamepad.set_menu(!game.mouse_in_play());
             gamepad.set_capture(game.waiting_for_pad());
             gamepad.set_menu_sends_f1(game.menu_key_is_f1());
-            gamepad.set_directional(!spider && (steer_player || game.config().directional_move));
-            gamepad.set_directional_aim(!spider && (steer_player || game.config().directional_aim));
+            gamepad.set_directional(!spider && (steer_player || game.played_config().directional_move));
+            gamepad.set_directional_aim(!spider && (steer_player || game.played_config().directional_aim));
             gamepad.set_spider_control(spider && game.mouse_in_play());
             gamepad.set_weapon_out(game.weapon_out());
             double aim_deg = 0;
@@ -942,7 +942,7 @@ int main(int argc, char** argv) {
                 if (!relative_mouse) presenter.warp_mouse(game.cursor().x() + game.ui_x(), game.cursor().y() + game.ui_y());
             }
             fit_screen();
-            presenter.set_smooth(game.config().smooth_scaling && !game.original_view());
+            presenter.set_smooth(game.played_config().smooth_scaling);
             start_lighting_gpu();  // when the option has just been switched on
             // No Regret's movie with "moviehicolor=true": its 16-bit screen.
             if (screen16.width != screen.width || screen16.height != screen.height) {

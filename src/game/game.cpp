@@ -637,20 +637,20 @@ void Game::reset_world() {
     };
     hooks.shot_landed = [this](ObjId hit, std::int32_t x, std::int32_t y, std::int32_t z, int fire_type) {
         if (config_.impact_marks) damage_marks_.record(*world_, hit, {x, y, z}, fire_type);
-        if (config_.barrel_leaks) barrel_leaks_.shot(*world_, hit, {x, y, z}, fire_type, kernel_->ticks());
+        if (played_config().barrel_leaks) barrel_leaks_.shot(*world_, hit, {x, y, z}, fire_type, kernel_->ticks());
         if (config_.scenery_debris || config_.casings) scenery_debris_.shot_landed({x, y, z}, fire_type);
         // The Christmas mode: a firework where a rocket lands.
         if (christmas_on() && is_rocket_fire_type(fire_type)) christmas_rockets_.burst(*world_, audio_.get(), {x, y, z});
     };
     hooks.item_exploding = [this](ObjId item) {
-        if (config_.barrel_leaks) barrel_leaks_.exploded(*world_, item, kernel_->ticks());
+        if (played_config().barrel_leaks) barrel_leaks_.exploded(*world_, item, kernel_->ticks());
         // Scenery that the usecode blows up (once: damage_item told it
         // already), and robots.
         if (config_.scenery_debris) scenery_debris_.breaking(*world_, shapes_, item, kernel_->ticks(), true);
     };
     hooks.item_damage = [this](ObjId item, int damage, int fire_type) {
         const Item* hit = world_->get(item);
-        return config_.barrel_leaks && hit ? barrel_bullet_damage(hit->shape, damage, fire_type) : damage;
+        return played_config().barrel_leaks && hit ? barrel_bullet_damage(hit->shape, damage, fire_type) : damage;
     };
     hooks.shot_fired = [this](ObjId shooter, std::int32_t x, std::int32_t y, std::int32_t z, int dir, int fire_type) {
         if (lighting_) lighting_->shot_fired(shooter, x, y, z, dir, fire_type, kernel_->ticks());
@@ -1289,7 +1289,7 @@ void Game::save_game(int slot) {
 
 // @orig none: port-only autosave
 void Game::autosave() {
-    if (!config_.autosave || modal() || in_movie() || !world_ || !world_->get(1) || world_->is_dead(1) ||
+    if (!played_config().autosave || modal() || in_movie() || !world_ || !world_->get(1) || world_->is_dead(1) ||
         world_->state.controlled_npc != 1) {
         return;
     }
@@ -1304,7 +1304,7 @@ void Game::autosave() {
 
 // @orig none: port-only autosave
 void Game::request_autosave() {
-    if (!config_.autosave) return;
+    if (!played_config().autosave) return;
     autosave_pending_ = true;
     autosave_due_ = kernel_->ticks() + kAutosaveDelayTicks;
 }
@@ -1350,9 +1350,10 @@ void Game::draw_autosave_icon(Surface8& screen) {
     }
 }
 
-// @orig none: port addition (F12, original view)
+// @orig none: port addition (F12, the original game)
 void Game::toggle_original_view() {
     original_view_ = !original_view_;
+    if (original_view_) original_config_ = config_.without_enhancements();
     view_label_us_ = kViewLabelUs;
 }
 
@@ -1360,10 +1361,10 @@ void Game::toggle_original_view() {
 // corner, for a moment: the main menu's version font (it has its own
 // colours, so it is drawn on a scratch surface), in the palette's nearest
 // white over a black shadow.
-// @orig none: port addition (F12, original view)
+// @orig none: port addition (F12, the original game)
 void Game::draw_view_label(Surface8& screen) const {
     if (view_label_us_ == 0 || !world_) return;
-    const std::string_view text = original_view_ ? tr("ORIGINAL DISPLAY") : tr("ENHANCED DISPLAY");
+    const std::string_view text = original_view_ ? tr("ORIGINAL GAME") : tr("ENHANCED GAME");
     const TextWriter writer(fonts_, kViewLabelFont);
     constexpr int kPad = 4, kAbove = 32, kHeight = 48;
     Surface8 scratch(writer.measure(text).width + 2 * kPad, kHeight);
@@ -1536,17 +1537,20 @@ void Game::new_game(int difficulty) {
 // @orig 11E8:31CF
 void Game::update(std::uint32_t elapsed_us) {
     player_heading_elapsed_ = std::min(elapsed_us, 100000u) / 1000000.f;
-    // The enhancements window edits config_ in place.
+    // The enhancements window edits config_ in place; F12 plays without its
+    // enhancements (played_config).
+    if (original_view_) original_config_ = config_.without_enhancements();
+    const GameConfig& played = played_config();
     apply_voxel_config();
     if (world_) {
-        world_->set_follow_player(config_.follow_player);
-        world_->set_precise_aim(config_.precise_aim);
-        world_->set_remains_loot(config_.remains_loot);
+        world_->set_follow_player(played.follow_player);
+        world_->set_precise_aim(played.precise_aim);
+        world_->set_remains_loot(played.remains_loot);
     }
     // The CHRISTMAS MODE option (GameConfig::christmas) silences the Christmas
     // music of 24 to 31 December too: the next track is the map's own. The
     // joke code's music (Music::force_christmas) stays.
-    if (audio_) audio_->music.set_christmas(christmas_ && config_.christmas);
+    if (audio_) audio_->music.set_christmas(christmas_ && played.christmas);
     // The right stick aims for whichever NPC is controlled (a robot taken over
     // too), with the fire key's conditions (CombatControl::handle_key): not
     // for a dead NPC, nor for the player held in stasis.
@@ -1554,7 +1558,7 @@ void Game::update(std::uint32_t elapsed_us) {
     const bool spider = free_movement_ && spider_control_active();
     if (!spider && aim_stick_ && aim_npc != 0 && !modal() && !in_movie() && !world_->is_dead(aim_npc) &&
         !(aim_npc == 1 && world_->state.avatar_in_stasis)) {
-        aim_at_angle(*kernel_, *world_, anims_, aim_stick_deg_, config_.draw_on_aim);
+        aim_at_angle(*kernel_, *world_, anims_, aim_stick_deg_, played.draw_on_aim);
     } else if (!spider && world_) {
         drop_stick_crosshair(*world_);
     }
@@ -1637,7 +1641,7 @@ void Game::update(std::uint32_t elapsed_us) {
     // The drawing of the view: one animation pass at most, whatever the
     // frame rate (No Remorse issue #42).
     if (!in_movie()) animate_scenery();
-    if (config_.barrel_leaks) burn_in_fires();
+    if (played_config().barrel_leaks) burn_in_fires();
     // Port addition: the glass debris fly and the piles follow them.
     if (config_.glass_debris) glass_debris_.advance(*world_, kernel_->ticks());
     else if (!glass_debris_.empty()) glass_debris_.clear();
@@ -1829,7 +1833,7 @@ void Game::end_movie() {
     // #47).
     if (!shop_movie && !menu_ && !end_credits_ && !end_credits_pending_) {
         request_autosave();
-        if (movie_lineage_ && config_.autosave) wait_for_script_line(movie_lineage_);
+        if (movie_lineage_ && played_config().autosave) wait_for_script_line(movie_lineage_);
     }
     movie_lineage_ = 0;
     next_start_up_movie();
@@ -1900,7 +1904,7 @@ void Game::end_regret_movie() {
     // (end_movie).
     if (!menu_ && !end_credits_ && !end_credits_pending_) {
         request_autosave();
-        if (movie_lineage_ && config_.autosave) wait_for_script_line(movie_lineage_);
+        if (movie_lineage_ && played_config().autosave) wait_for_script_line(movie_lineage_);
     }
     movie_lineage_ = 0;
     next_start_up_movie();
@@ -2274,7 +2278,7 @@ void Game::on_key(const GameKeyEvent& e) {
     // Port addition (GameConfig::toggle_run): a Shift press flips running, and
     // the Controller sees Shift held exactly while it is on.
     GameKeyEvent ev = e;
-    if (config_.toggle_run) {
+    if (played_config().toggle_run) {
         if ((e.scancode == 0x2A || e.scancode == 0x36) && !e.extended) {
             if (e.pressed && e.count <= 1) run_toggled_ = !run_toggled_;
             return;
@@ -2284,7 +2288,7 @@ void Game::on_key(const GameKeyEvent& e) {
     } else {
         run_toggled_ = false;
     }
-    mover_->set_keypad_diagonals_held(config_.directional_move || move_stick_heading_.has_value());
+    mover_->set_keypad_diagonals_held(played_config().directional_move || move_stick_heading_.has_value());
     // Absolute keypad moves choose a new direction independently of a
     // previous relative mouse or arrow turn.
     if (free_movement_ && !move_stick_heading_ && ev.pressed && !ev.extended && !(ev.flags & (kCtrl | kAlt | kNumLock))) {
@@ -3005,7 +3009,7 @@ void Game::update_voxel_generation() {
 
 // @orig none: voxel rendering
 void Game::apply_voxel_config() {
-    if (free_movement_ != config_.analogue_movement) set_free_movement(config_.analogue_movement);
+    if (free_movement_ != played_config().analogue_movement) set_free_movement(played_config().analogue_movement);
     update_voxel_generation();
     const bool enabled = config_.voxel_silencer && config_.voxel_library_available;
     if (enabled == voxel_enabled_) return;
@@ -3291,7 +3295,7 @@ bool Game::render_lit(const Surface8& screen, std::vector<std::uint32_t>& argb) 
     argb.resize(screen.pixels.size());
     // Port addition: the fires of the leaking barrels' pools light the scene.
     std::vector<PointLight> extra;
-    if (config_.barrel_leaks) extra = barrel_leaks_.lights(*world_);
+    if (played_config().barrel_leaks) extra = barrel_leaks_.lights(*world_);
     // Port addition: the burning debris.
     if (config_.scenery_debris) {
         const std::vector<PointLight> fires = scenery_debris_.lights();
@@ -3572,7 +3576,7 @@ void Game::render_view(Surface8& screen, RenderStats* stats, bool keep_view) {
         damage_marks_.clear();
     }
     // Port addition: the leaking barrels, their pools and fires.
-    const bool leaks = config_.barrel_leaks;
+    const bool leaks = played_config().barrel_leaks;
     if (leaks) {
         barrel_leaks_.advance(*world_, kernel_->ticks());
         barrel_leaks_.prepare(*world_, world_->state.game_palette, list, s.view_left, s.view_top, screen.width,

@@ -228,6 +228,26 @@ void GameConfig::set_fresh_install_defaults() {
     view_zoom_pct = 200;
 }
 
+// @orig none: port addition (F12, the original game)
+GameConfig GameConfig::without_enhancements() const {
+    GameConfig out = *this;
+    out.voxel_silencer = out.analogue_movement = false;
+    out.follow_player = false;
+    out.directional_move = out.directional_aim = out.draw_on_aim = out.precise_aim = false;
+    out.toggle_run = false;
+    out.native_resolution = false;
+    out.view_zoom_pct = 0;
+    out.smooth_scaling = false;
+    out.autosave = false;
+    out.impact_marks = out.blood_marks = out.gore_mode = out.casings = false;
+    out.barrel_leaks = out.glass_debris = out.scenery_debris = false;
+    out.laser_sight = false;
+    out.remains_loot = false;
+    out.lighting = false;
+    out.christmas = false;
+    return out;
+}
+
 // @orig 1020:0DB7
 // No Regret writes "fullinstall", "lowresmovies" and "violence", and no
 // longer "noweasel".

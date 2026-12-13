@@ -624,13 +624,16 @@ void test_new_game(const std::filesystem::path& data) {
     CHECK(game.machine().faults().empty());
 }
 
-// Port addition (F12, Game::toggle_original_view): the original display and
-// back. The 3D lighting stops showing, its setting stays on, and F12 again
-// shows it lit; the smoke it keeps is not lost.
+// Port addition (F12, Game::toggle_original_view): the original game and
+// back. The 3D lighting stops showing, the gameplay enhancements (precise
+// aim, camera, autosave) are off, their settings stay on, and F12 again
+// shows it lit and plays them; the smoke the lighting keeps is not lost.
 void test_original_view(const std::filesystem::path& data) {
     Game game(data, test_saves(data));
     game.config().lighting = true;
     game.config().follow_player = true;
+    game.config().precise_aim = true;
+    game.config().autosave = true;
     game.load_save_file(test_saves(data) / "camera-cassee-fumee.sav");
     Surface8 screen(Game::kScreenWidth, Game::kScreenHeight);
     std::vector<std::uint32_t> argb;
@@ -642,12 +645,18 @@ void test_original_view(const std::filesystem::path& data) {
     const bool enhanced_lit = lit();
     game.toggle_original_view();
     const bool original_lit = lit();
-    const bool kept = game.config().lighting && game.config().follow_player && game.original_view();
+    const GameConfig& played = game.played_config();
+    const bool original_off = !played.lighting && !played.follow_player && !played.precise_aim && !played.autosave &&
+                              !game.world().precise_aim();
+    const bool kept = game.config().lighting && game.config().follow_player && game.config().precise_aim &&
+                      game.config().autosave && game.original_view();
     game.toggle_original_view();
     const bool back_lit = lit();
-    std::printf("original view: lit %d, original %d, back %d, settings kept %d\n", enhanced_lit, original_lit,
-                back_lit, kept);
+    const bool back_on = game.played_config().precise_aim && game.world().precise_aim();
+    std::printf("original game: lit %d, original %d (enhancements off %d), back %d (on %d), settings kept %d\n",
+                enhanced_lit, original_lit, original_off, back_lit, back_on, kept);
     CHECK(enhanced_lit && !original_lit && back_lit);
+    CHECK(original_off && back_on);
     CHECK(kept && !game.original_view());
 }
 

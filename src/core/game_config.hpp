@@ -223,6 +223,14 @@ public:
     static GameConfig load(const std::filesystem::path& path);
     static GameConfig parse(std::string_view text);
 
+    // Port addition (F12, Game::toggle_original_view): these settings with
+    // every enhancement of the port off, the original game's: controls,
+    // camera, view (640 x 480, sharp pixels), effects, lighting, autosave,
+    // cheats, Christmas mode. What the original has too (volumes, subtitles,
+    // violence, movies...) and what is not part of the game (bindings,
+    // controller, language, news, window) is kept.
+    GameConfig without_enhancements() const;
+
     std::string text() const;
     // The file has a line for `key` (in lower case).
     bool has(std::string_view key) const;
