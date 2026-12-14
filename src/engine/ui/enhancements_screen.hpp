@@ -40,7 +40,8 @@
 //   check_updates): the update notice and news of the main menu
 //   (news_screen.hpp), and "mode noel" (GameConfig::christmas): the
 //   Christmas mode of 24 to 31 December (christmas_hat.hpp), offered only
-//   then (set_christmas_option);
+//   then (set_christmas_option), and "minigun" (GameConfig::minigun): the
+//   MG-6 minigun sold by Weasel (No Remorse) and given by F10 (minigun.hpp);
 // - "triche": "butin des restes" (GameConfig::remains_loot): an enemy burnt,
 //   blown apart or vaporised drops its loot beside its remains
 //   (death_loot.hpp).
@@ -92,7 +93,7 @@ public:
         // Effects.
         Impact, Blood, Casings, BarrelLeaks, GlassDebris, SceneryDebris, LaserSight, LaserColour,
         // Game.
-        Autosave, Language, Online, Christmas, VoxelSilencer, AnalogueMovement,
+        Autosave, Language, Online, Christmas, VoxelSilencer, AnalogueMovement, Minigun,
         // Cheats.
         RemainsLoot,
         // Last on every page.

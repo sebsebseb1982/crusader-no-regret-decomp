@@ -171,6 +171,14 @@ struct GameState {
     Pid auto_firer = 0;
     bool fire_held = false;
     bool auto_firing = false;
+    // Port addition (minigun.hpp): the MinigunFirer turning the barrels, and
+    // its shots in progress (Game::fire_frame fires them).
+    Pid minigun = 0;
+    bool minigun_firing = false;
+    // Its barrels' heat (0 .. minigun::kMaxHeat) at the kernel's tick
+    // minigun_heat_at; it cools from there (minigun::heat_at).
+    int minigun_heat = 0;
+    std::uint32_t minigun_heat_at = 0;
     // The large shield's sprite (0x52B), which follows the player (FR DS:2875,
     // US g_281d, No Regret DS:2F9C; cleared at its end through the avatar mover,
     // event 1), and its item. No Regret also gives it the createSprite sprites
@@ -781,6 +789,9 @@ public:
     // left without a body drops its loot beside its remains.
     void set_remains_loot(bool on) { remains_loot_ = on; }
     bool remains_loot() const { return remains_loot_; }
+    // Port addition (GameConfig::minigun, minigun.hpp): F10 gives the minigun.
+    void set_minigun(bool on) { minigun_ = on; }
+    bool minigun() const { return minigun_; }
     // The NPCs dead without a body whose loot has yet to drop, with the shape
     // each had alive (death_loot.hpp). Not saved.
     std::map<ObjId, std::uint16_t>& death_loot() { return death_loot_; }
@@ -969,6 +980,7 @@ private:
     std::optional<float> player_action_heading_;
     std::optional<float> player_voxel_heading_;
     bool remains_loot_ = false;
+    bool minigun_ = false;
     std::map<ObjId, std::uint16_t> death_loot_;
     bool follow_active_ = false;  // follow_goal_ is set
     std::int32_t follow_goal_[3] = {0, 0, 0};

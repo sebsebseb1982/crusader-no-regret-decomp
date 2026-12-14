@@ -49,6 +49,7 @@
 #include "engine/world/casings.hpp"
 #include "engine/world/damage_marks.hpp"
 #include "engine/world/lighting.hpp"
+#include "engine/world/minigun.hpp"
 #include "engine/world/render.hpp"
 #include "engine/world/world.hpp"
 #include "engine/world/world_mouse.hpp"
@@ -165,6 +166,7 @@ public:
         chosen_start_ = true;
     }
 
+    MinigunArt& minigun_art() { return minigun_art_; }
     // Advances the clock by `elapsed_us` and runs one kernel slice. While the
     // menu is open, only the processes that run at any level do.
     void update(std::uint32_t elapsed_us);
@@ -286,6 +288,7 @@ public:
     bool menu_key_is_f1() const;
     const WorldMouse& world_mouse() const { return *world_mouse_; }
     ShapeCache& shapes() { return shapes_; }
+    ShapeCache& gumps() { return gumps_; }
 
     // In-game menu (Escape, WORLD_13e8_10c3). Closing it with "quit" sets
     // quit_requested(); with a slot chosen in "load", that game is loaded at
@@ -488,6 +491,11 @@ private:
     void update_voxel_generation();
     std::function<VoxelGeneratorInput()> voxel_generator_input() const;
     void draw_player_weapon(Surface8& surface, const DrawItem& player);
+    // The carried minigun at (x, y); on the far side
+    // (`behind`), hidden by the Silencer's body except where the big gun's
+    // frame `shown` (at shown_x, shown_y) showed.
+    void draw_minigun_part(Surface8& surface, const DrawItem& player, const ShapeFrame& image, int x, int y,
+                           bool behind, const ShapeFrame* shown, int shown_x, int shown_y);
     void update_player_heading();
     std::optional<float> player_aim_heading() const;
     bool turn_player_freely(const GameKeyEvent& event);
@@ -553,6 +561,7 @@ private:
     std::optional<double> pending_roll_direction_;
     bool voxel_enabled_ = false;
     bool voxel_was_visible_ = false;
+    int minigun_roll_ = 0;  // the minigun's barrels' turn as last drawn (MinigunFirer::roll_phase)
     std::uint16_t voxel_previous_pose_ = VoxelSilencer::kMissingPose;
     std::uint16_t voxel_source_frame_ = 0;
     std::uint16_t voxel_action_ = 0;
@@ -573,6 +582,10 @@ private:
     Palette palette_;
     UsecodeFile usecode_;
     ShapeCache shapes_;
+    // Port addition (GameConfig::minigun): the MG-6 minigun's pictures, made
+    // at start-up, and sounds (minigun.hpp).
+    MinigunArt minigun_art_;
+    MinigunSounds minigun_sounds_;
     FlexArchive gumps_flex_;
     ShapeCache gumps_;
     FontSet fonts_;

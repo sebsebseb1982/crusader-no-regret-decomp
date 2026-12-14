@@ -13,6 +13,7 @@
 #include "engine/world/ceiling_lights.hpp"
 #include "engine/world/cheats.hpp"
 #include "engine/world/auto_firer.hpp"
+#include "engine/world/minigun.hpp"
 #include "engine/world/gravity.hpp"
 #include "core/data_info.hpp"
 #include "core/dtable.hpp"
@@ -113,6 +114,8 @@ WeaponVibration weapon_vibration(std::uint16_t shape) {
     case 0x38A:  // PA-31
     case 0x386:  // UV-9
         return {15000, 9000, 55};
+    case minigun::kWeapon:  // port addition: short and strong, twenty a second
+        return {40000, 30000, 45};
     default:
         return {};
     }
@@ -334,6 +337,10 @@ Game::Game(const std::filesystem::path& data, const std::filesystem::path& saves
     set_regret_data(regret_);
     // The language whose data files were read (port addition).
     set_loaded_data_language(files_.language().empty() ? std::string() : config_.language);
+    // Port addition: the MG-6 minigun's shapes, icons and typeflags (before
+    // the first world takes the typeflags).
+    minigun_art_.install(shapes_, gumps_, typeflags_, palette_);
+    if (minigun_art_.installed()) minigun_art_.install_carry(shapes_, weapon_overlay_, anims_, palette_);
     set_config(config_);
     reset_world();
     apply_voxel_config();
@@ -352,11 +359,21 @@ Game::Game(const std::filesystem::path& data, const std::filesystem::path& saves
 // No Regret: the 5th and 6th shots of every 6 of the last boss (shape 0x5B1,
 // counter DS:2FC0) are of fire type 0x16, with the sound of weapon 0x388.
 void Game::fire_frame(ObjId actor, int a, int b, int z) {
-    ++shots_fired_;
     const auto r = world_->npc_record(actor);
     const std::uint16_t last = r.empty() ? 0 : static_cast<std::uint16_t>(r[npc::kLastAnim] | r[npc::kLastAnim + 1] << 8);
     const ObjId item = world_->active_inventory_item(actor);
     const Item* source = world_->get(item != 0 && last == 13 ? item : world_->active_weapon(actor));
+    // Port addition (minigun.hpp): the player's minigun fires through its
+    // MinigunFirer; the frames of the shot action only turn its barrels.
+    if (source && actor == 1 && source->shape == minigun::kWeapon && !world_->state.minigun_firing) {
+        spin_minigun(*kernel_, *world_, anims_, &minigun_sounds_, [this](ObjId npc, int ma, int mb, int mz) {
+            world_->state.minigun_firing = true;
+            fire_frame(npc, ma, mb, mz);
+            world_->state.minigun_firing = false;
+        });
+        return;
+    }
+    ++shots_fired_;
     if (!source) return;
     int type = dtable::weapon(source->shape).fire_type();
     std::uint16_t sound_shape = source->shape;
@@ -653,7 +670,9 @@ void Game::reset_world() {
         return played_config().barrel_leaks && hit ? barrel_bullet_damage(hit->shape, damage, fire_type) : damage;
     };
     hooks.shot_fired = [this](ObjId shooter, std::int32_t x, std::int32_t y, std::int32_t z, int dir, int fire_type) {
-        if (lighting_) lighting_->shot_fired(shooter, x, y, z, dir, fire_type, kernel_->ticks());
+        // Port addition: the minigun's shots flash bigger than the rifles'.
+        if (lighting_)
+            lighting_->shot_fired(shooter, x, y, z, dir, fire_type, kernel_->ticks(), holds_minigun(*world_, shooter));
     };
     hooks.npc_wounded = [this](const Wound& wound) {
         if (config_.blood_marks && world_->state.violence) damage_marks_.bleed(*world_, wound, config_.gore_mode);
@@ -1546,6 +1565,10 @@ void Game::update(std::uint32_t elapsed_us) {
         world_->set_follow_player(played.follow_player);
         world_->set_precise_aim(played.precise_aim);
         world_->set_remains_loot(played.remains_loot);
+        world_->set_minigun(played.minigun);
+        // The minigun's barrels stop for a menu or a window (their sounds
+        // would loop on).
+        if (modal() && kernel_ && world_->state.minigun != 0) stop_minigun(*kernel_, *world_);
     }
     // The CHRISTMAS MODE option (GameConfig::christmas) silences the Christmas
     // music of 24 to 31 December too: the next track is the map's own. The
@@ -2722,6 +2745,15 @@ void Game::show_weasel(int level) {
     hooks.random = [this](int n) {
         return static_cast<int>(random_range(world_->state.random_state, static_cast<std::uint16_t>(n)));
     };
+    // Port addition: the minigun and its belts (minigun.hpp).
+    if (played_config().minigun && minigun_art_.installed()) {
+        hooks.extra_items = [](int shop_level, int weapons_level) {
+            std::vector<WeaselGump::Item> items;
+            for (const minigun::ShopItem& i : minigun::shop_items(shop_level, weapons_level))
+                items.push_back({i.shape, i.price});
+            return items;
+        };
+    }
     auto gump = std::make_unique<WeaselGump>(*world_, gumps_, fonts_, std::move(stuff),
                                              world_->state.cheats.enabled ? 0 : level, weasel_intro_played_,
                                              !config_.no_weasel, std::move(hooks), kScreenWidth, kScreenHeight);
@@ -3144,6 +3176,31 @@ WeaponAnchor weapon_anchor(const WeaponOverlay::Piece& piece, const ShapeFrame& 
 
 }  // namespace
 
+// Port addition (the minigun): `image` (the carried gun) drawn at (x, y). On the Silencer's far side (`behind`), his body hides it,
+// except where the big gun's frame `shown`, drawn at (shown_x, shown_y),
+// showed (his hands, what it leaves out).
+// @orig none: port addition (the minigun)
+void Game::draw_minigun_part(Surface8& surface, const DrawItem& player, const ShapeFrame& image, int x, int y,
+                             bool behind, const ShapeFrame* shown, int shown_x, int shown_y) {
+    const ShapeFrame* body = player.frame;
+    for (int fy = 0; fy < image.height; ++fy) {
+        const int sy = y - image.yoff + fy;
+        if (sy < 0 || sy >= surface.height) continue;
+        for (int fx = 0; fx < image.width; ++fx) {
+            const int sx = x - image.xoff + fx;
+            if (sx < 0 || sx >= surface.width) continue;
+            const int colour = image.pixel(fx, fy);
+            if (colour < 0) continue;
+            if (behind && body &&
+                body->pixel(player.mirrored ? player.sx + body->xoff - sx : sx - player.sx + body->xoff,
+                            sy - player.sy + body->yoff) >= 0 &&
+                !(shown && shown->pixel(sx - shown_x + shown->xoff, sy - shown_y + shown->yoff) >= 0))
+                continue;
+            surface.row(sy)[sx] = static_cast<std::uint8_t>(colour);
+        }
+    }
+}
+
 // @orig none: voxel rendering
 void Game::draw_player_weapon(Surface8& surface, const DrawItem& player) {
     if (player.item->id != 1 || player.item->shape != 1) return;
@@ -3156,6 +3213,52 @@ void Game::draw_player_weapon(Surface8& surface, const DrawItem& player) {
     const auto* header = anims_.action(1, action);
     if (!weapon || !header) return;
     const auto index = voxel_was_visible_ ? voxel_action_frame_ : std::size_t{record[npc::kAnimFrame]};
+    // Port addition: the minigun's carry -- one steady pose per facing
+    // (MinigunArt::carry_at, carry_frame), the same in every action and
+    // frame, turning with the heading (smooth under the voxel Silencer).
+    if (weapon->shape == minigun::kWeapon && minigun_art_.carry_ready()) {
+        const float facing = voxel_was_visible_ ? std::fmod(player_heading_ + 16.0f, 16.0f)
+                                                : float(world_->npc_direction(1) & 15);
+        // Kneeling (Actor::I_isKneeling), lower.
+        const bool kneels = (record[npc::kFlags13] & 0x04) != 0;
+        const auto carry = minigun_art_.carry_at(facing, kneels);
+        // While the barrels turn, their turn (kept once they stand still) and,
+        // as each bullet goes out, the gun's kick.
+        minigun::Kick kick;
+        if (kernel_ && world_->state.minigun != 0) {
+            if (const auto* firer = dynamic_cast<const MinigunFirer*>(kernel_->get(world_->state.minigun))) {
+                minigun_roll_ = firer->roll_phase();
+                if (firer->kicking()) kick = minigun::kick(firer->shots());
+            }
+        }
+        const auto* frame = minigun_art_.carry_frame(
+            carry.yaw, kernel_ ? minigun::glow_level(minigun::heat_at(world_->state, kernel_->ticks())) : 0,
+            minigun_roll_);
+        if (!frame) return;
+        // On the far side, hidden by his body, except where the big gun's
+        // frame of the action showed (at its own place).
+        const ShapeFrame* shown = nullptr;
+        int shown_x = 0, shown_y = 0;
+        if (carry.behind) {
+            const int dir = static_cast<int>(std::lround(facing)) & 15;
+            const auto piece = weapon_overlay_.piece(weapon->shape, action, *header, dir, static_cast<int>(index));
+            if (piece && !(piece->shape == 0 && piece->frame == 0))
+                if (const Shape* shape = shapes_.get(piece->shape))
+                    if (piece->frame < shape->frames().size()) {
+                        shown = &shape->frames()[piece->frame];
+                        shown_x = player.sx + piece->dx;
+                        shown_y = player.sy + piece->dy;
+                    }
+        }
+        // The kick: back along the barrels as drawn, and to one side.
+        const int x = player.sx + carry.x +
+                      static_cast<int>(std::lround(-carry.ax * kick.back - carry.ay * kick.side));
+        const int y = player.sy + carry.y +
+                      static_cast<int>(std::lround(-carry.ay * kick.back + carry.ax * kick.side));
+        draw_minigun_part(surface, player, *frame, x, y, carry.behind, shown, shown_x, shown_y);
+        gun_tip_ = drawn_gun_tip(*frame, x, y);
+        return;
+    }
     const auto piece_at = [&](int direction) {
         return weapon_overlay_.piece(weapon->shape, action, *header, direction, static_cast<int>(index));
     };
@@ -3563,8 +3666,9 @@ void Game::render_view(Surface8& screen, RenderStats* stats, bool keep_view) {
 
     // Port addition: the impact and blood marks and the casings on the
     // floor, over each item just drawn; the casings in flight after their
-    // shooter.
-    if (config_.casings) casings_.advance(*world_, kernel_->ticks(), damage_marks_);
+    // shooter. The landing sounds follow the display enhancements (F3: the
+    // original's silence).
+    if (config_.casings) casings_.advance(*world_, kernel_->ticks(), damage_marks_, enhanced);
     else casings_.clear();
     const bool casings = enhanced && config_.casings && !casings_.flying().empty();
     const bool kept_marks = config_.impact_marks || config_.blood_marks || config_.casings;

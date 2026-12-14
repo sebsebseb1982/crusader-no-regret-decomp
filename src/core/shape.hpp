@@ -64,6 +64,9 @@ public:
     std::size_t bad_frames() const { return bad_frames_; }
 
     const std::vector<ShapeFrame>& frames() const { return frames_; }
+    // Port addition (the minigun, minigun.hpp): a frame added after the last;
+    // its RLE data must outlive the shape.
+    void append(const ShapeFrame& frame) { frames_.push_back(frame); }
 
 private:
     std::vector<ShapeFrame> frames_;

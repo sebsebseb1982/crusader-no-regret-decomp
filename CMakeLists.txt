@@ -89,6 +89,8 @@ add_library(crusader_engine
   src/engine/audio/music.cpp
   src/engine/audio/sound_manager.cpp
   src/engine/audio/xmas_bells_data.cpp
+  src/engine/audio/minigun_sounds_data.cpp
+  src/engine/audio/casing_sounds_data.cpp
   src/engine/audio/sound_sources.cpp
   src/engine/audio/regret_voices.cpp
   src/engine/world/world.cpp
@@ -108,6 +110,7 @@ add_library(crusader_engine
   src/engine/world/christmas_rockets.cpp
   src/engine/world/christmas_trees.cpp
   src/engine/world/christmas_snow.cpp
+  src/engine/world/minigun.cpp
   src/engine/world/laser_sight.cpp
   src/engine/world/lighting.cpp
   src/engine/world/ceiling_lights.cpp

@@ -4,6 +4,7 @@
 #include "engine/world/actor_create.hpp"
 #include "engine/world/attack.hpp"
 #include "engine/world/chargers.hpp"
+#include "engine/world/minigun.hpp"
 
 #include <algorithm>
 
@@ -137,7 +138,12 @@ bool add_item_cru(World& world, ObjId item_id, bool show) {
     }
     if (fam == kFamilyAmmo) {
         if (const ObjId c = carried(world, shape)) return add_one(world, item_id, c, 20, show);
-        const int slot = free_slot(world, ammo_slots(world));
+        int slot = free_slot(world, ammo_slots(world));
+        // Port addition: in No Remorse, whose five ammunition slots hold its
+        // five clips, the minigun's belts have a slot of their own besides
+        // (No Regret has a slot more than its kinds of ammunition).
+        if (slot == 0 && shape == minigun::kBelt && world.remorse())
+            slot = free_slot(world, SlotRange{minigun::kBeltSlot, minigun::kBeltSlot});
         if (slot == 0) return false;
         set_quality_and_combine(world, item_id, 1);
         take(world, item_id, slot);
@@ -202,7 +208,12 @@ bool may_add_item(const World& world, std::uint16_t shape) {
     if (shape == credits_shape(world)) return c ? quality < 60000 : free_slot(world, item_slots(world)) != 0;
     const std::uint8_t fam = world.family_of(shape);
     if (fam == kFamilyWeapon) return free_slot(world, weapon_slots(world)) != 0;
-    if (fam == kFamilyAmmo) return c ? quality < 20 : free_slot(world, ammo_slots(world)) != 0;
+    if (fam == kFamilyAmmo) {
+        if (c) return quality < 20;
+        return free_slot(world, ammo_slots(world)) != 0 ||
+               (shape == minigun::kBelt && world.remorse() &&
+                free_slot(world, SlotRange{minigun::kBeltSlot, minigun::kBeltSlot}) != 0);
+    }
     if (fam != 12 && fam != 13) return false;
     if (shape == 0x111 || shape == 0x3A2 || shape == 0x3A3 || shape == 0x3A4) return true;
     if (!c) return free_slot(world, item_slots(world)) != 0;

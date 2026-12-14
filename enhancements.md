@@ -38,6 +38,7 @@ The changes fall into four groups:
 9. [Toggle run](#9-toggle-run)
 10. [Keypad navigation with arrows or gamepad](#10-keypad-navigation-with-arrows-or-gamepad)
    - [10b. Loot from remains (cheat)](#10b-loot-from-remains-cheat)
+   - [10c. MG-6 minigun](#10c-mg-6-minigun)
 11. [Window, fullscreen, mouse and picture](#11-window-fullscreen-mouse-and-picture)
 12. [Version lines on the main menu](#12-version-lines-on-the-main-menu)
    - [12b. Christmas hat and Christmas rockets](#12b-christmas-hat-and-christmas-rockets)
@@ -120,7 +121,8 @@ The original has nothing like it. This screen gathers every option the port adds
 | AUTOSAVE / SAUVEGARDE AUTO | Toggles the autosave | `autosave` |
 | LANGUAGE / LANGUE | Cycles the language: AUTO → each folder of `languages` → AUTO; a language's game files need a restart (section 8b) | `language` |
 | ONLINE NEWS / NOUVEAUTES EN LIGNE | The update notice and the news of the main menu (section 12c) | `checkupdates` |
-| CHRISTMAS MODE / MODE NOEL | Shown only from 24 to 31 December (or with `--christmas`): the menu's Christmas hat, the rockets as baubles bursting into fireworks, the energy shots as candy canes, little Christmas trees on the desks, snow falling and settling on the levels, the Christmas music (section 12b); OFF: those days are like any other | `christmas` |
+| MINIGUN / MINIGUN | The MG-6 minigun, sold by Weasel (No Remorse) and given by F10 (section 10c); on by default | `minigun` |
+| CHRISTMAS MODE / MODE NOEL | Shown only from 24 to 31 December (or with `--christmas`): the menu's Christmas hat, the rockets as baubles bursting into fireworks, the energy shots as candy canes, little Christmas trees on the desks, snow falling and settling on the levels, "Silent Night" by Necros as the missions' music (section 12b); OFF: those days are like any other | `christmas` |
 
 *CHEATS / TRICHE*
 
@@ -464,7 +466,7 @@ The original leaves no trace of a shot. With this option the scenery keeps one w
 ## 7c. Casings
 
 **Option:** CASINGS / DOUILLES (`casings`), off by default, on for a fresh install, independent of the impact marks and the blood.
-**Files:** `src/engine/world/casings.*`, `src/engine/world/damage_marks.*`, `src/game/game.cpp`
+**Files:** `src/engine/world/casings.*`, `src/engine/world/damage_marks.*`, `src/engine/audio/casing_sounds.*`, `src/game/game.cpp`
 
 The original ejects nothing. With this option every shot of a firearm throws out a casing that stays on the floor.
 
@@ -483,6 +485,7 @@ The original ejects nothing. With this option every shot of a firearm throws out
 
 **On the floor**
 - A landed casing becomes a mark on the floor right under it (at most 16 units below; down a ledge there is none, and it is lost). A casing is two pixels (bright brass and dark brass), a shell three (dark red, red, brass), each with one pixel of shadow, lying one of four ways.
+- It sounds as it lands: one of eleven shell casing drops (the port's own samples, `assets/sounds/casings`, compiled in as `casing_sounds_data.cpp`), picked at random, as loud as the shooter's own sounds (quieter off screen), and at most one every 4 ticks, so the minigun's 20 a second do not turn into a rattle. A casing lost down a ledge or into a liquid sounds nothing. F3 (the original's view) leaves the silence of the original alone.
 - Unlike the other marks, it replaces the colour underneath with the palette's nearest brass or red, instead of darkening it.
 - It follows the impact marks' rules: drawn inside the floor's opaque pixels, covered by what stands in front, gone on a map change, a load, or when the option is switched off; not saved. At most 512 casings lie on a map; past that the oldest goes, and the other marks stay.
 - Casings only read the world and use their own numbers, never the game's random generators, so the game plays the same with or without them.
@@ -508,7 +511,7 @@ The original draws flat sprites under a fixed light. With this option the world 
 - Items with colour-cycled pixels (palette entries 1..14: lamps, screens, force fields, lasers) light the scene around them in their colour.
 - Lamps give light (wall and ceiling lamps, floodlights, red wall lamps and lanterns, strip lights, desk lamps; monitors and wall screens a dimmer one), stronger the brighter the ambient light so that they still show at 85 %, and glow in the air round the bulb (the floodlights the strongest, with a tight halo): a soft halo over what is behind the lamp, cut by what stands in front. A lamp shot goes out. Vending machines and drinks fridges, lit from inside, cast a cool light out of their glass onto the floor in front of them (not on the wall behind) and glow softly over it, a vending machine's light flickering with its neon; shot, they go dark. The alarm lights and ALERT signs light only during an alert, pulsing red.
 - Flashes, explosions and shots (sprites) light the surface under them.
-- Firearms flash at the muzzle: each shot of the BA-40, BA-41, RP-22, RP-32, SG-A1, AC-88 and GL-303, the player's or an enemy's, lights a warm flash at the end of the gun for a fifteenth of a second, which lights the shooter and the walls around; the shooter, the player or an enemy, casts its shadow behind it, on the floor and the walls. Where a bullet lands, the spark gives only a small light. Energy weapons and rockets need no flash: their shot glows by itself from the muzzle on.
+- Firearms flash at the muzzle: each shot of the BA-40, BA-41, RP-22, RP-32, SG-A1, AC-88 and GL-303, the player's or an enemy's, lights a warm flash at the end of the gun for a fifteenth of a second, which lights the shooter and the walls around; the MG-6 minigun's (section 10c) lights a bigger, longer one (a tenth of a second). The shooter, the player or an enemy, casts its shadow behind it, on the floor and the walls. Where a bullet lands, the spark gives only a small light. Energy weapons and rockets need no flash: their shot glows by itself from the muzzle on.
 - The Silencer carries a lamp (FLASHLIGHT / LAMPE TORCHE option, on by default): a beam from his chest the way he faces, tipped down, that lights the floor and what stands in front of him (a cone of 40 degrees, full within 23). He never shadows it himself.
 - **L** switches the lamp on or off in play, the same setting as the option (saved); Ctrl+L stays the cheat. On the controller, the FLASHLIGHT action sends L; it is on **Select** by default (LT sets off the detpacs). Without the 3D lighting, L does nothing, as in the original.
 - Ceiling lights (CEILING LIGHTS / PLAFONNIERS option, on by default): the original draws no ceiling, and its rooms have only the light painted in their sprites. Lamps placed by hand under each room's ceiling, a plan per mission (editable JSON next to the executable: `ceiling_lights/mapNNN.json` for the lamps, `ceiling_lights/kinds.json` for their kinds' colour, strength, reach and how much they lower the ambient light; read at start-up, a mod's own `ceiling_lights/` first; tools/lights/README.md), few and strong (some 1150 units apart, far reaching), light the floor in wide pools and the walls near them, and make crates, desks, machines and people cast long, dark shadows; round them the ambient light is much lower, so that the room is lit by its lamps. They are not drawn: the ceiling is not. Warm white in offices and quarters, cold white tubes in labs, corridors and machine rooms, orange sodium in stores and docks. Closets and recesses, the outside, the machinery roofs round the rooms and the rooms that a puddle of toxic sludge already lights get none. Every mission has its plan (maps 1 to 3, 5 to 11, 13 to 22 and the variants 28 to 30), and so have the rebel base between them (map 25 and its variants 26 and 27) and map 39, which no mission starts; the lamps light No Regret's maps only.
@@ -854,6 +857,38 @@ The original keypad (door and chest codes) only works with the mouse or the numb
 - Each item takes a free spot around the remains, 32 units away in the 8 directions, then 64; when none is free, the remains' own spot. It then falls if nothing holds it.
 - The loot is drawn with the game's random numbers, as for a body: switching the option on changes the following random draws.
 - A game saved during a death animation loses that enemy's loot.
+
+---
+
+## 10c. MG-6 minigun
+
+**Option:** MINIGUN / MINIGUN, on the GAME / JEU page (`minigun`, on by default; written in `CRUSADER.CFG` only when off)
+**Files:** `src/engine/world/minigun.*`, `src/engine/audio/minigun_sounds*` (made from `assets/sounds/minigun/*.wav` by `scripts/gen_minigun_sounds.py`), `src/core/dtable.*`, `src/core/weapon_overlay.cpp`, `src/engine/world/inventory.cpp`, `src/engine/world/cheats.cpp`, `src/engine/ui/weasel_gump.*`, `src/game/game.cpp`; tests `test_minigun_*` in `e2e/game_tests.cpp` (`game_tests data --minigun`)
+
+The original has no such weapon. The port adds one: the **MG-6 MINIGUN**. Its barrels take a moment to wind up, then it pours out bullets.
+
+**The weapon**
+- Shape `0x7F1`, its belts `0x7F2`: two numbers that `SHAPES.FLX` leaves empty in every version of both games (No Remorse's port uses `0x5F0` and `0x5F1`, which are No Regret's). The port draws them from a small 3D model in the game's palette, lit from the top left. The weapon is all gun metal (blue-grey steels): six barrels held by two clamps, the motor's housing with a polished band, a carrying handle, a grip, and the belt's dull rounds hanging out of the feed. The belts come in an olive drab can. It also draws their icons, added after the last frames of `GUMPS.FLX` shapes 3 (weapons) and 5 (ammunition). Their typeflags are the AC-88's (`0x38B`) and the RP-22 clips' (`0x33F`).
+- Weapon record 17, empty in both games' tables (No Remorse's is filled up to 13, No Regret's up to 16): fire type 1 (the RP rifles' bullets: 18 to 25 damage, a third on robots; their casings, impact marks and muzzle flash), ammunition type 8, the rifles' reload sound. The Silencer holds it as the big guns (overlay class 3, the AC-88's: `WPNOVLAY.DAT`'s offsets).
+- **In his hands**: one steady carry -- the same pose in every action and frame, so the gun does not shake with the firing. It is carried under the arm, as a heavy gun: his hand on its carrying handle, the gun hanging under the forearm at his hip, not held out by its grip as a pistol. The barrels point the way the Silencer faces -- the game's own sixteen directions (direction 1 is 26.6 degrees off the axis, not 22.5), a little down -- and are drawn with the world's projection in true proportions (`project_x = (x - y) >> 2`, `project_y = ((x + y) >> 3) - z`, a z unit as long as 4 across), so they show along the line the shots take. The hand's place, per direction, is the one of the big guns' frames (`0x36E` in `WPNOVLAY.DAT`) in the combat stance: a little ahead of the big gun's rear end, which is also all they show of it on his far side, at his hip; kneeling, the one of the kneeling stances and shots, lower. With the voxel Silencer, the direction turns smoothly with the heading (in steps of 2.5 degrees) and the hand's place slides between directions. On his far side (facing up or left on the screen), his body hides it, except where the big gun showed. The big gun's muzzle flash is left out (the minigun's shot frame fires nothing), and no burst is drawn at its muzzle: with the 3D lighting, its shots light a bigger, longer flash than the rifles' (section 7d). Each direction of each glow step and of each step of the barrels' turn is drawn the first time it shows (about a millisecond), not when the game starts.
+- **Belts** of 200 rounds, 20 at most. A belt takes an ammunition slot as the clips do. In No Remorse, when the five are taken (one per clip of the game), it goes in slot 26 of the player's equipment, which the game leaves empty.
+
+**Firing**
+- The firing frames of the shot action fire nothing: the first one starts the barrels turning. They need **0.74 s** with the fire key held to reach their speed.
+- From then on, while the key is held, **20 bullets a second** leave the muzzle of that frame in the Silencer's direction. Each bullet takes a round and gets the same aiming and spread as the other guns. The shot action keeps playing.
+- Released, the barrels slow down over **1.5 s**. Held again meanwhile, they pick up from the speed they still have.
+- With no round left, the barrels keep turning while the key is held. The shot action reloads a belt, as with any gun.
+- Changing weapons, dying, a menu or a window stops the barrels at once.
+- **The barrels turn** in his hands as they do in the sounds: drawn in 4 steps of the 60 degrees after which the six barrels look the same, a step a tick at full speed, slower as they wind up or down; they stop where they are.
+- **The gun kicks** as each bullet goes out: one or two pixels back along the barrels and up to one to the side, a little different for each bullet, for two ticks out of the three between bullets, so that it shakes while it fires and is still again once it stops.
+- **Heat**: the barrels heat up while they fire and cool down otherwise, even with the minigun put away. After about **4 s** of continuous fire, their front starts to glow (the muzzles' bores and the front clamp too, the rotor's end stays cooler), from a dull red to a bright orange at its hottest, after **11.1 s** of fire, in 6 steps. They are cold again **10.8 s** after the fire stops. Each step of each direction is drawn the first time it shows.
+- **Sounds**: those of an M134, from "M134 Minigun - Sound Effects" by Code Renard (`assets/sounds/minigun/SOURCE.txt`; no licence is stated for them), made 8-bit mono at 22050 Hz with the same gain, the gunshots 1.6 times louder (with a soft knee rather than clipping). The barrels winding up; the first shots, then the fire's loop while firing; the barrels turning without firing (no round left, reloading); released, the shutdown (the last shots, then the barrels winding down) after firing, else just the winding down. Released while still winding up, the winding down fades out with the barrels.
+- The controller vibrates with each bullet.
+
+**Getting it**
+- **Weasel** (No Remorse; No Regret has no shop) sells it from level 8 of `STUFF.DAT`, for 6000 credits, after the weapons of the level (beyond its 20 items if need be). The belts are listed with the ammunition from that level, at 400 credits each. When cheating, the minigun is free with the rest, and the belts keep their price, as the ammunition does.
+- **F10** (cheats) gives the minigun first, loaded, so that it gets a weapon slot, then the weapons of its table. It also gives 20 belts.
+- Off (or in F3's original game), the shop does not sell it and F10 does not give it. A minigun already carried stays, and still fires.
 
 ---
 

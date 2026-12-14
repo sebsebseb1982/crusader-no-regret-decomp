@@ -6,6 +6,7 @@
 #include "engine/world/chargers.hpp"
 #include "engine/world/inventory.hpp"
 #include "engine/world/teleport.hpp"
+#include "engine/world/minigun.hpp"
 
 #include <array>
 #include <cstdio>
@@ -102,6 +103,41 @@ void give_ammo(World& world, std::uint16_t shape) {
 
 namespace {
 
+// Port addition (minigun.hpp): with the MINIGUN option, the minigun first
+// (so that it has a slot), loaded...
+// @orig none: port addition (the minigun)
+void give_minigun(World& world) {
+    if (carried(world, minigun::kWeapon) == 0) {
+        if (const int slot = free_equip_slot(world, weapon_slots(world))) {
+            if (const ObjId id = world.create(minigun::kWeapon, 0)) {
+                const World::Point at = player_feet(world);
+                world.pop_to_coords(at.x, at.y, at.z);
+                set_equip(world, kPlayer, slot, id);
+                world.get(id)->quality = dtable::clip_size(minigun::kWeapon);
+                if (world.active_weapon(kPlayer) == 0) world.set_npc_word(kPlayer, npc::kWeapon, static_cast<std::uint16_t>(slot));
+            }
+        }
+    }
+}
+
+// ... and, after the game's ammunition (which keeps its slots), a full stack
+// of belts.
+// @orig none: port addition (the minigun)
+void give_belts(World& world) {
+    ObjId belts = carried(world, minigun::kBelt);
+    if (belts == 0) {
+        const ObjId id = world.create(minigun::kBelt, 0);
+        if (id == 0) return;
+        world.pop_to_coords(0, 0, 0);
+        if (!add_item_cru(world, id, true)) {
+            world.destroy(id);
+            return;
+        }
+        belts = id;
+    }
+    world.get(belts)->quality = minigun::kMaxBelts;
+}
+
 // No Regret's F10 gifts (1148:0EB5): the battery 0x3A3 and the shield 0x530,
 // the energy full, the weapons of DS:2F5F not carried (in the free weapon
 // slots, the first active when none was), stacks of the items below when
@@ -112,6 +148,7 @@ void give_everything_regret(World& world) {
     give(world, 0x3A3);
     give(world, 0x530);
     world.set_npc_word(kPlayer, npc::kEnergy, static_cast<std::uint16_t>(max_energy(world, kPlayer)));
+    if (world.minigun()) give_minigun(world);
     for (const std::uint16_t shape : kRegretWeapons) {
         const int slot = free_equip_slot(world, weapon_slots(world));  // 10F8:31C1
         if (slot == 0) break;
@@ -134,6 +171,7 @@ void give_everything_regret(World& world) {
     }
     for (const std::uint16_t shape : {0x33F, 0x340, 0x341, 0x33E, 0x615, 0x614})
         give_ammo(world, static_cast<std::uint16_t>(shape));
+    if (world.minigun()) give_belts(world);
 }
 
 // @orig 1148:09FD
@@ -144,6 +182,7 @@ void give_everything(World& world, std::uint16_t flags) {
     give(world, 0x530);
     // NPC_10f0_34ca(npc, 0): the energy full.
     world.set_npc_word(kPlayer, npc::kEnergy, static_cast<std::uint16_t>(max_energy(world, kPlayer)));
+    if (world.minigun()) give_minigun(world);
     const std::uint16_t* table = (flags & kCtrl) ? kCtrlWeapons.data() : (flags & kAlt) ? kAltWeapons.data() : kWeapons.data();
     for (int i = 0; table[i] != kEndOfTable; ++i) {
         const int slot = free_equip_slot(world, weapon_slots(world));  // 10F8:31C1
@@ -163,6 +202,7 @@ void give_everything(World& world, std::uint16_t flags) {
         }
     }
     for (const std::uint16_t shape : kAmmo) give_ammo(world, shape);
+    if (world.minigun()) give_belts(world);
 }
 
 // One key towards a typed code: a match moves on, a miss starts again (at 1

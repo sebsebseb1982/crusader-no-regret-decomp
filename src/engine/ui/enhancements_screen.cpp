@@ -92,10 +92,10 @@ constexpr Entry kEffectsEntries[] = {Entry::Impact,      Entry::Blood,       Ent
                                      Entry::BarrelLeaks, Entry::GlassDebris, Entry::SceneryDebris,
                                      Entry::LaserSight,  Entry::LaserColour, Entry::Back};
 constexpr Entry kGameEntries[] = {Entry::Autosave, Entry::Language, Entry::Online, Entry::VoxelSilencer,
-                                  Entry::Back};
+                                  Entry::Minigun, Entry::Back};
 // From 24 to 31 December (EnhancementsScreen::set_christmas_option).
 constexpr Entry kGameEntriesChristmas[] = {Entry::Autosave, Entry::Language, Entry::Online, Entry::VoxelSilencer,
-                                           Entry::Christmas, Entry::Back};
+                                           Entry::Minigun, Entry::Christmas, Entry::Back};
 constexpr Entry kCheatsEntries[] = {Entry::RemainsLoot, Entry::Back};
 
 // The name of a row that opens something (a page, the controller screen,
@@ -355,6 +355,10 @@ void EnhancementsScreen::draw(Surface8& screen) const {
             name = tr("CHRISTMAS MODE");
             on = config_->christmas;
             break;
+        case Entry::Minigun:
+            name = tr("MINIGUN");
+            on = config_->minigun;
+            break;
         case Entry::RemainsLoot:
             name = tr("LOOT FROM REMAINS");
             on = config_->remains_loot;
@@ -495,6 +499,7 @@ void EnhancementsScreen::activate(int row) {
     }
     case Entry::Online: config_->check_updates = config_->check_updates == 1 ? 0 : 1; break;
     case Entry::Christmas: config_->christmas = !config_->christmas; break;
+    case Entry::Minigun: config_->minigun = !config_->minigun; break;
     case Entry::Back: back(); break;
     }
 }

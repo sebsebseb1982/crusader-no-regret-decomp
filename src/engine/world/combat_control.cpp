@@ -10,6 +10,7 @@
 #include "engine/world/attack.hpp"
 #include "engine/world/auto_firer.hpp"
 #include "engine/world/cheats.hpp"
+#include "engine/world/minigun.hpp"
 #include "engine/world/player_commands.hpp"
 
 namespace crusader {
@@ -275,7 +276,9 @@ bool CombatControl::fire(bool explicit_call) {
             const auto& rec = dtable::weapon(weapon_shape);
             const std::uint16_t action = kneeling(world_, npc) ? kActionKneelShoot : kActionShoot;
             if (do_anim(kernel(), world_, anims_, npc, action, kDirCurrent) != 0) {
-                if (npc == 1) use_round(npc);
+                // Port addition: the minigun's rounds go with its bullets
+                // (MinigunFirer), not with the shot actions.
+                if (npc == 1 && weapon->shape != minigun::kWeapon) use_round(npc);
                 wake_npcs_now_and_then(kernel(), world_, anims_);
                 firing_ = true;
                 sleep_ticks(rec.shot_delay());

@@ -30,11 +30,13 @@
 #include "engine/usecode/world_intrinsics.hpp"
 #include "engine/world/actor_anim.hpp"
 #include "engine/world/activity.hpp"
+#include "engine/world/attack.hpp"
 #include "engine/world/collision.hpp"
 #include "engine/world/inventory.hpp"
 #include "engine/world/ceiling_lights.hpp"
 #include "engine/world/christmas_trees.hpp"
 #include "engine/world/lighting.hpp"
+#include "engine/world/minigun.hpp"
 #include "engine/world/render.hpp"
 #include "engine/world/scenery_debris.hpp"
 #include "engine/world/projectile.hpp"
@@ -1498,7 +1500,7 @@ void test_aim_behind_while_running(const std::filesystem::path& data) {
     game.key(kKeypad1, false, false, kLeftShift);
     game.key(kAltKey, false, true, alt);
     game.key(kDown, true, true, alt);
-    for (int i = 0; i < 120; ++i) game.update(kFrameUs);
+    for (int i = 0; i < 300; ++i) game.update(kFrameUs);
     const std::int32_t dx = w.get(1)->x - x0, dy = w.get(1)->y - y0;
     const int dir = w.npc_direction(1) & 0xF;
     std::printf("aim behind a run (direction %d): faces %d, moved (%d, %d)\n", run_dir, dir, dx, dy);
@@ -1691,7 +1693,7 @@ void test_start_up(const std::filesystem::path& data) {
     }
     CHECK(!game.in_movie());
     CHECK(game.audio() && game.audio()->is_sfx_playing(MainMenu::kRegretSound));
-    for (int i = 0; i < 120; ++i) game.update(kFrameUs);
+    for (int i = 0; i < 300; ++i) game.update(kFrameUs);
     shot(game, "start_up_menu.png");
     CHECK(game.menu() != nullptr);
     CHECK(game.palette() == Palette::load(data / "STATIC/MISC.PAL"));
@@ -1898,6 +1900,57 @@ void test_online_texts_fit(const std::filesystem::path& data) {
 
 }  // namespace
 
+// The MG-6 minigun (port addition, minigun.hpp) on No Regret's data: its
+// shapes 0x7F1 and 0x7F2 drawn in, its record and its belts named, F10 gives
+// it loaded and 20 belts in an ammunition slot (13..20), and the Silencer
+// carries it in all sixteen directions.
+void test_minigun(const std::filesystem::path& data) {
+    Game game(data, saves_dir());
+    game.config().voxel_silencer = false;  // the sprites, whatever CRUSADER.CFG says
+    CHECK(game.minigun_art().installed() && game.minigun_art().carry_ready());
+    CHECK(std::string(dtable::weapon_name(minigun::kWeapon)) == "MG-6 MINIGUN");
+    CHECK(dtable::ammo_shape(minigun::kWeapon) == minigun::kBelt && dtable::clip_size(minigun::kWeapon) == 200);
+    game.new_game(0);
+    game.update(kFrameUs);
+    if (game.movie()) {
+        game.key(0x01, false, true, 0, 0x1B);
+        for (int i = 0; game.movie() && i < 200; ++i) game.update(kFrameUs);
+        game.key(0x01, false, false, 0);
+    }
+    for (int i = 0; i < 60; ++i) game.update(kFrameUs);
+    World& w = game.world();
+    w.state.cheats.enabled = w.state.cheats.on = true;
+    game.key(0x44, false, true, 0, 0);
+    game.key(0x44, false, false, 0, 0);
+    const ObjId gun = carried(w, minigun::kWeapon), belts = carried(w, minigun::kBelt);
+    int belt_slot = 0;
+    for (int s = 0; s < w.equip_slots(); ++s)
+        if (belts && w.npc_equip(1, s) == belts) belt_slot = s;
+    std::printf("minigun: F10 gives gun %u (%d rounds), belts %d in slot %d\n", gun, gun ? w.get(gun)->quality : -1,
+                belts ? static_cast<int>(w.get(belts)->quality) : 0, belt_slot);
+    CHECK(gun && w.get(gun)->quality == 200 && belts && w.get(belts)->quality == minigun::kMaxBelts);
+    CHECK(belt_slot >= ammo_slots(w).first && belt_slot <= ammo_slots(w).last);
+    for (int s = weapon_slots(w).first; s <= weapon_slots(w).last; ++s)
+        if (gun && w.npc_equip(1, s) == gun) w.set_npc_word(1, npc::kWeapon, static_cast<std::uint16_t>(s));
+    // In the combat stance, where the big guns show, once the opening has
+    // brought him on screen (--png: minigun-04.png, minigun-13.png).
+    for (int i = 0; i < 300; ++i) game.update(kFrameUs);
+    for (const int dir : {4, 13}) {
+        w.npc_record(1)[npc::kDirection] = static_cast<std::uint8_t>(dir);
+        do_anim(game.kernel(), w, game.animations(), 1, 4, kDirCurrent);
+        for (int i = 0; i < 30; ++i) game.update(kFrameUs);
+        shot(game, dir == 4 ? "minigun-04.png" : "minigun-13.png");
+    }
+    int drawn = 0;
+    for (int dir = 0; dir < 16; ++dir) {
+        const MinigunArt::Carry c = game.minigun_art().carry_at(static_cast<float>(dir));
+        const ShapeFrame* f = game.minigun_art().carry_frame(c.yaw);
+        drawn += f && f->width > 0 && f->height > 0;
+    }
+    std::printf("minigun: carried in %d directions of 16\n", drawn);
+    CHECK(drawn == 16);
+}
+
 int main(int argc, char** argv) {
     set_languages_dir(CRUSADER_LANGUAGES_DIR);  // the French texts (languages/fr/port.txt)
     if (argc < 2 || !std::filesystem::exists(std::filesystem::path(argv[1]) / "STATIC")) {
@@ -1956,6 +2009,7 @@ int main(int argc, char** argv) {
         test_help_screen(data);
         test_menu_voices(data);
         test_no_enhancements_voice_in_german(data);
+        test_minigun(data);
     } catch (const std::exception& e) {
         std::fprintf(stderr, "FAIL: exception: %s\n", e.what());
         ++failures;

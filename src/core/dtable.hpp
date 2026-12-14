@@ -68,6 +68,14 @@ struct FireType {
 // nullptr for an unknown number (the original stops with a fatal assertion).
 const FireType* fire_type(int number);
 
+// Port addition (minigun.hpp): the MG-6 minigun is weapon record 17, its
+// belts ammo type 8: the first both games leave empty.
+constexpr int kMinigunRecord = 17;
+constexpr int kMinigunAmmoType = 8;
+// The icons of the minigun (GUMPS.FLX shape 3) and of its belts (shape 5),
+// frames the port adds to those shapes.
+void set_minigun_icons(std::uint16_t weapon_icon, std::uint16_t belt_icon);
+
 int weapon_index(std::uint16_t shape);               // DTABLE_1120_0145 (0 if none)
 const WeaponRecord& weapon(std::uint16_t shape);     // record of weapon_index()
 const WeaponRecord& weapon_at(int index);            // record `index` (record 0 outside)

@@ -30,7 +30,12 @@ std::array<WeaponRecord, 21> kWeapons = {{
     {{0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00}},
     {{0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00}},
     {{0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00}},
-    {{0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00}},
+    // Port addition (minigun.hpp): the MG-6 minigun, in record 17 (the first
+    // both games leave empty). Shape 0x7F1, no sound of its own (the minigun
+    // plays its own), 10 ticks between shot actions, the belts (ammo type 8),
+    // icon set by set_minigun_icons, the reload sound of the rifles (0x2B),
+    // fire type 1.
+    {{0xF1, 0x07, 0x00, 0x00, 0x0A, 0x00, 0x08, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x2B, 0x01, 0x00}},
     {{0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00}},
     {{0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00}},
     {{0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00}},
@@ -57,28 +62,34 @@ constexpr std::array<FireType, 16> kFireTypes = {{
 }};
 
 // Words 0 (shape) and 1 (clip size) of the ammo records at DS:20D6 (8 bytes
-// each), ammo types 0..5; the weapons use no higher type.
-constexpr std::array<std::uint16_t, 6> kAmmoShapes = {0, 829, 830, 831, 832, 833};
-constexpr std::array<std::uint16_t, 6> kClipSizes = {0, 20, 12, 60, 8, 10};
+// each), ammo types 0..5; the weapons use no higher type. Port addition: type
+// 8 (as in No Regret's table: its types 6 and 7 stay empty here), the
+// minigun's belts (0x7F2, 200 rounds).
+constexpr std::array<std::uint16_t, 9> kAmmoShapes = {0, 829, 830, 831, 832, 833, 0, 0, 0x7F2};
+constexpr std::array<std::uint16_t, 9> kClipSizes = {0, 20, 12, 60, 8, 10, 0, 0, 200};
 
-// Word 3 of the ammo records: icon in GUMPS.FLX shape 5.
-constexpr std::array<std::uint16_t, 6> kAmmoIcons = {0, 8, 10, 9, 11, 12};
+// Word 3 of the ammo records: icon in GUMPS.FLX shape 5 (the belt's set by
+// set_minigun_icons).
+std::array<std::uint16_t, 9> kAmmoIcons = {0, 8, 10, 9, 11, 12, 0, 0, 0};
 
 // The name pointer tables: DS:2350 .. DS:23F3 of the French CRUSADER.EXE,
 // DS:22EE .. DS:2391 of the US one, which also names family-12 records 2..4
 // ("INVALID" in the French one). The weapon names are the same in both; the
 // others are the US ones, the French ones are in languages/fr/port.txt.
-constexpr std::array<const char*, 14> kWeaponNames = {
+constexpr std::array<const char*, 18> kWeaponNames = {
     "INVALID", "BA-40", "BA-41", "PA-21", "EM-4", "SG-A1", "RP-22",
     "RP-32",   "AR-7",  "GL-303", "PA-31", "PL-1", "AC-88", "UV-9",
+    "INVALID", "INVALID", "INVALID",
+    "MG-6 MINIGUN",  // port addition (minigun.hpp), record 17
 };
 constexpr std::array<const char*, 12> kItemNames = {
     "INVALID",         "MEDICAL KIT",      "DATA LINK",          "INHIBITOR",
     "IONIC GENERATOR", "ENERGY CUBE",      "PLASMA GENERATOR",   "DET PAC",
     "GRAVITON GENERATOR", "CHEMICAL BATTERY", "FUSION BATTERY", "FISSION BATTERY",
 };
-constexpr std::array<const char*, 6> kAmmoNames = {
-    "INVALID", "BA-41 CLIP", "SG-A1 CLIP", "RP-22 CLIP", "AR-7 CLIP", "GL-303 CLIP",
+constexpr std::array<const char*, 9> kAmmoNames = {
+    "INVALID", "BA-41 CLIP", "SG-A1 CLIP", "RP-22 CLIP", "AR-7 CLIP", "GL-303 CLIP", "INVALID", "INVALID",
+    "MG-6 BELT",  // port addition (minigun.hpp), type 8
 };
 constexpr std::array<const char*, 9> kFamily12Names = {
     "INVALID",     "GRENADE",     "CONCUSSION GRENADE", "NERVE GAS GRENADE", "EMP GRENADE",
@@ -91,9 +102,10 @@ struct Overlay {
     std::uint16_t weapon;
     std::uint8_t cls;
 };
-constexpr std::array<Overlay, 13> kOverlays = {{
+// Port addition: the minigun (0x7F1) is drawn as the big guns (class 3).
+constexpr std::array<Overlay, 14> kOverlays = {{
     {0x32E, 0}, {0x32F, 0}, {0x330, 1}, {0x38C, 2}, {0x332, 4}, {0x333, 2}, {0x334, 2},
-    {0x38E, 3}, {0x388, 3}, {0x38A, 2}, {0x38D, 3}, {0x38B, 3}, {0x386, 3},
+    {0x38E, 3}, {0x388, 3}, {0x38A, 2}, {0x38D, 3}, {0x38B, 3}, {0x386, 3}, {0x7F1, 3},
 }};
 constexpr std::array<std::uint16_t, 5> kOverlayShapes = {0x1A1, 0x36D, 0x36F, 0x36E, 0x33B};
 
@@ -133,7 +145,12 @@ std::array<WeaponRecord, 21> kRegretWeapons = {{
     {{0xF6, 0x05, 0x62, 0x01, 0x14, 0x00, 0x06, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x0E, 0x00, 0x2B, 0x10, 0x00}},
     {{0xF5, 0x05, 0x65, 0x01, 0x0F, 0x00, 0x07, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x0F, 0x00, 0x2B, 0x11, 0x00}},
     {{0x98, 0x01, 0x67, 0x01, 0x06, 0x00, 0x00, 0x00, 0x01, 0x00, 0x8C, 0x00, 0x00, 0x10, 0x00, 0x00, 0x14, 0x00}},
-    {{0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00}},
+    // Port addition (minigun.hpp): the MG-6 minigun, in record 17 (the first
+    // both games leave empty). Shape 0x7F1, no sound of its own (the minigun
+    // plays its own), 10 ticks between shot actions, the belts (ammo type 8),
+    // icon set by set_minigun_icons, the reload sound of the rifles (0x2B),
+    // fire type 1.
+    {{0xF1, 0x07, 0x00, 0x00, 0x0A, 0x00, 0x08, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x2B, 0x01, 0x00}},
     {{0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00}},
     {{0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00}},
     {{0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00}},
@@ -168,14 +185,17 @@ constexpr std::array<FireType, 23> kRegretFireTypes = {{
 
 // Words 0, 1 and 3 of the ammo records at DS:2590 (16 records of 8 bytes,
 // the last eight empty); word 2 (20, 30, 40, 50, 60, 60, 60) is not used yet.
-constexpr std::array<std::uint16_t, 8> kRegretAmmoShapes = {0, 829, 830, 831, 832, 833, 1557, 1556};
-constexpr std::array<std::uint16_t, 8> kRegretClipSizes = {0, 20, 12, 60, 8, 10, 12, 10};
-constexpr std::array<std::uint16_t, 8> kRegretAmmoIcons = {0, 8, 10, 9, 11, 12, 27, 26};
+// Port addition: type 8, the first empty one, the minigun's belts (0x7F2, 200
+// rounds; the icon set by set_minigun_icons).
+constexpr std::array<std::uint16_t, 9> kRegretAmmoShapes = {0, 829, 830, 831, 832, 833, 1557, 1556, 0x7F2};
+constexpr std::array<std::uint16_t, 9> kRegretClipSizes = {0, 20, 12, 60, 8, 10, 12, 10, 200};
+std::array<std::uint16_t, 9> kRegretAmmoIcons = {0, 8, 10, 9, 11, 12, 27, 26, 0};
 
 // DS:2826 .. DS:28FA: the name pointer tables.
-constexpr std::array<const char*, 17> kRegretWeaponNames = {
+constexpr std::array<const char*, 18> kRegretWeaponNames = {
     "INVALID", "BA-40", "BA-41", "PA-21", "EM-4", "SG-A1", "RP-22", "RP-32", "AR-7",
     "GL-303",  "PA-31", "PL-1",  "AC-88", "UV-9", "BK-16", "LNR-81", "XP-5",
+    "MG-6 MINIGUN",  // port addition (minigun.hpp)
 };
 constexpr std::array<const char*, 19> kRegretItemNames = {
     "INVALID",       "MEDICAL KIT",      "DATA LINK",      "INHIBITOR",       "IONIC SHIELD",
@@ -183,8 +203,9 @@ constexpr std::array<const char*, 19> kRegretItemNames = {
     "FUSION BATTERY", "FISSION BATTERY", "DISRUPTER",      "SPIDER MINE",     "DATA PICK",
     "MINE DET",      "PORTABLE BETTY",   "RADIATION SHIELD", "VIR IMAGER",
 };
-constexpr std::array<const char*, 8> kRegretAmmoNames = {
+constexpr std::array<const char*, 9> kRegretAmmoNames = {
     "INVALID", "BA-41 CLIP", "SG-A1 CLIP", "RP-32 CLIP", "AR-7 CLIP", "GL-303 CLIP", "BK-16 CLIP", "LNR-81 CLIP",
+    "MG-6 BELT",  // port addition (minigun.hpp)
 };
 // Record 8 of the items (DS:27DE) has no name: it is empty.
 constexpr std::array<const char*, 9> kRegretFamily12Names = {
@@ -200,10 +221,10 @@ constexpr std::array<ItemIcon, 19> kRegretItems = {{
     {1555, 30}, {1564, 31}, {1598, 34}, {401, 33}, {1261, 32},
 }};
 // DS:3434: weapon 0x198 takes the place of 0x32E, and 0x5F6 and 0x5F5 are
-// added.
-constexpr std::array<Overlay, 15> kRegretOverlays = {{
+// added. Port addition: the minigun (0x7F1) is drawn as the big guns.
+constexpr std::array<Overlay, 16> kRegretOverlays = {{
     {0x198, 4}, {0x32F, 0}, {0x330, 1}, {0x38C, 2}, {0x332, 4}, {0x333, 2}, {0x334, 2}, {0x38E, 3},
-    {0x388, 3}, {0x38A, 2}, {0x38D, 3}, {0x38B, 3}, {0x386, 3}, {0x5F6, 2}, {0x5F5, 2},
+    {0x388, 3}, {0x38A, 2}, {0x38D, 3}, {0x38B, 3}, {0x386, 3}, {0x5F6, 2}, {0x5F5, 2}, {0x7F1, 3},
 }};
 constexpr std::array<ItemIcon, 9> kRegretFamily12Items = {{
     {0, 0}, {835, 0}, {0, 0}, {0, 0}, {848, 3}, {1376, 4}, {922, 5}, {924, 6}, {0, 0},
@@ -263,6 +284,17 @@ const WeaponRecord& weapon_at(int index) {
     return index >= 0 && index < static_cast<int>(t().weapons.size()) ? t().weapons[index] : t().weapons[0];
 }
 
+// @orig none: port addition (minigun.hpp)
+void set_minigun_icons(std::uint16_t weapon_icon, std::uint16_t belt_icon) {
+    for (auto* table : {&kWeapons, &kRegretWeapons}) {
+        WeaponRecord& minigun = (*table)[kMinigunRecord];
+        minigun.raw[0xD] = static_cast<std::uint8_t>(weapon_icon);
+        minigun.raw[0xE] = static_cast<std::uint8_t>(weapon_icon >> 8);
+    }
+    kAmmoIcons[kMinigunAmmoType] = belt_icon;
+    kRegretAmmoIcons[kMinigunAmmoType] = belt_icon;
+}
+
 // @orig 1060:02E4 13B8:2BD8 13B8:2C16
 void set_difficulty(int difficulty) {
     for (auto* table : {&kWeapons, &kRegretWeapons}) {
@@ -301,7 +333,7 @@ int family12_index(std::uint16_t shape) {
 }
 
 // The weapon table has 21 records but only 14 names: the records past 13 have
-// shape 0 and are never found by a shape.
+// shape 0 and are never found by a shape (but the port's minigun, record 17).
 // @orig 1130:032E
 const char* weapon_name(std::uint16_t shape) {
     const int i = weapon_index(shape);
