@@ -237,6 +237,7 @@ void leave_aim_mode(Kernel& kernel, World& world) {
     }
     aim.target = 0;
     aim.stick_target = 0;
+    aim.stick_turn_pending = false;
 }
 
 // @orig 1148:0762
@@ -419,6 +420,7 @@ void aim_at_angle(Kernel& kernel, World& world, const AnimDat& anims, double scr
     if (!cross) return;
     const int wanted = target ? closest_direction_in_range(npc->x, npc->y, target->x, target->y, 16, 0, 15)
                               : direction_16(centre.x, centre.y, cross->x, cross->y);
+    aim.stick_turn_pending = false;
     if (wanted == current) {
         // Another target in the same direction: marked at once.
         if (aim.stick_target != previous && world.state.target_designation)
@@ -432,12 +434,41 @@ void aim_at_angle(Kernel& kernel, World& world, const AnimDat& anims, double scr
         // swung behind him, facing away from it. The aim turns the step as it
         // goes instead, as the arrows turn a busy animation (1148:1624).
         ActorAnimProcess* anim = current_anim(kernel, id);
-        if (!anim || !in(anim->action(), {2, 0x24, 0x2C, 0x2D})) return;
+        if (!anim || !in(anim->action(), {2, 0x24, 0x2C, 0x2D})) {
+            // The turn waits (finish_stick_turn, if the stick is let go first).
+            aim.stick_turn_pending = true;
+            return;
+        }
         anim->set_direction(wanted);
         if (npc_dir(world, id) == current) return;  // 8 directions: already the nearest
         if (world.state.target_designation) search_after_turn(kernel, world, anims, npc_dir(world, id));
         return;
     }
+    do_anim(kernel, world, anims, id, kneeling(world, id) ? 0x2E : 4, wanted);
+    if (world.state.target_designation) search_after_turn(kernel, world, anims, wanted);
+}
+
+// @orig none: port-only directional aiming
+void finish_stick_turn(Kernel& kernel, World& world, const AnimDat& anims) {
+    GameState::Aim& aim = world.state.aim;
+    if (!aim.stick_turn_pending) return;
+    const ObjId id = world.state.controlled_npc;
+    const Item* npc = world.get(id);
+    if (!aim.active || aim.no_stand || !npc) {
+        aim.stick_turn_pending = false;
+        return;
+    }
+    if (aim.turns != 0 || actor_busy(kernel, id)) return;
+    aim.stick_turn_pending = false;
+    // The direction aim_at_angle gave: the target the stick picked, or the
+    // crosshair.
+    const Item* target = aim.stick_target ? world.get(aim.stick_target) : nullptr;
+    const ScreenSprite* cross = world.state.screen_sprites.get(aim.crosshair);
+    if (!target && !cross) return;
+    const World::Point centre = npc_centre(world, *npc);
+    const int wanted = target ? closest_direction_in_range(npc->x, npc->y, target->x, target->y, 16, 0, 15)
+                              : direction_16(centre.x, centre.y, cross->x, cross->y);
+    if (wanted == npc_dir(world, id)) return;
     do_anim(kernel, world, anims, id, kneeling(world, id) ? 0x2E : 4, wanted);
     if (world.state.target_designation) search_after_turn(kernel, world, anims, wanted);
 }
