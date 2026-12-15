@@ -20,6 +20,9 @@
 #include "editor/level_tools.hpp"
 #include "editor/project.hpp"
 #include "engine/audio/audio.hpp"
+#include "core/pad_config.hpp"
+#include "engine/ui/enhancements_screen.hpp"
+#include "engine/ui/gamepad_screen.hpp"
 #include "engine/ui/gump_keys.hpp"
 #include "engine/ui/help_screen.hpp"
 #include "engine/ui/keypad_gump.hpp"
@@ -1268,7 +1271,7 @@ void test_transformers_broken_together(const std::filesystem::path& data) {
     CHECK(!shared_stays && !far_stays);
 }
 
-// Scenery debris (GameConfig::scenery_debris) with No Regret's data: the
+// Scenery debris (GameConfig::debris) with No Regret's data: the
 // computer at 12095, 7759 of map 1 (0x3E4, a shape No Remorse had: 2
 // whole, 3 broken) bursts into glass, electronics and pieces of its sprite;
 // the transformer at 28463, 30479 of map 7 (0x1BF), No Regret's own, into
@@ -1282,7 +1285,7 @@ void test_scenery_debris(const std::filesystem::path& data) {
     };
     for (const Case& k : {Case{1, 0x3E4, 12095, 7759}, Case{7, 0x1BF, 28463, 30479}}) {
         Game game(data, saves_dir());
-        game.config().scenery_debris = true;
+        game.config().debris = true;
         game.set_start(k.map, 0x1E);
         game.new_game(0);
         game.update(kFrameUs);
@@ -1835,7 +1838,7 @@ struct StubOnline : MenuOnline {
 
 void test_online_texts_fit(const std::filesystem::path& data) {
     Game game(data, saves_dir());
-    game.config().check_updates = 1;
+    game.config().check_updates = game.config().check_news = 1;
     game.set_port_version("v1.43.0");
     game.enable_online(
         [](const std::string& url) -> std::optional<std::string> {
@@ -1894,6 +1897,103 @@ void test_online_texts_fit(const std::filesystem::path& data) {
         game.render(window);
         dialog.draw(window);
         shot_surface(window, game.palette(), (std::string("online_update_") + language + ".png").c_str());
+    }
+    select_language("");
+}
+
+// Port addition: in every language, the texts of the port's menus fit where
+// they are drawn: the enhancements window (every page, every value an option
+// can show, the notes under it), the controller screen, the hints of the
+// keyboard and controller screens, the online question the news window. A text too wide is printed with its width.
+void test_menu_texts_fit(const std::filesystem::path& data) {
+    Game game(data, saves_dir());
+    const FontSet& fonts = game.fonts();
+    const auto width = [&](int font, const std::string& text) { return TextWriter(fonts, font).measure(text).width; };
+    const auto fits = [&](const char* where, int font, const std::string& text, int room) {
+        const int w = width(font, text);
+        if (w > room) std::printf("  too wide (%s, %s): \"%s\" %d > %d\n", selected_language().id.c_str(), where, text.c_str(), w, room);
+        CHECK(w <= room);
+    };
+    using E = EnhancementsScreen::Entry;
+    GameConfig config;
+    int pad_focus = 0;
+    const EnhancementsScreen enh(fonts, config, pad_focus);
+    const EnhancementsScreen::Rect row = enh.row_rect(0);
+    const int row_width = row.x1 - row.x0 + 1;
+    constexpr int kFont = EnhancementsScreen::kFont;
+    for (const char* language : {"en", "fr", "de"}) {
+        select_language(language);
+        // The enhancements window: a row that opens something, its name
+        // centred with a margin; an option, its name and its widest value
+        // apart, 18 pixels from the ends and 12 between them.
+        for (int e = 0; e <= static_cast<int>(E::Back); ++e) {
+            const E entry = static_cast<E>(e);
+            const std::string name = EnhancementsScreen::option_name(entry);
+            const bool button = entry <= E::Bonus || entry == E::Keyboard || entry == E::Pad || entry == E::Back;
+            if (button) {
+                fits("enhancements row", kFont, name, row_width - 2 * 12);
+                // A page's title, with the "+" icon (14 pixels and a gap of 8).
+                if (entry <= E::Bonus) fits("enhancements title", kFont, name, row_width - 22);
+                continue;
+            }
+            std::vector<std::string> values = {tr("ON"), tr("OFF")};
+            switch (entry) {
+            case E::Blood: values.push_back(tr("GORE")); break;
+            case E::VibrationIntensity:
+            case E::Ambient:
+            case E::VoxelSilencer: values.push_back("100%"); break;
+            case E::Native: values.push_back("16:9"); break;
+            case E::Zoom: values = {tr("AUTO"), "x1.5"}; break;
+            case E::LightingQuality: values = {tr("LOW"), tr("MEDIUM"), tr("HIGH")}; break;
+            case E::LaserColour: values = {tr("RED"), tr("GREEN"), tr("BLUE")}; break;
+            case E::Language:
+                values = {tr("AUTO")};
+                for (const LanguageChoice& choice : language_choices())
+                    if (!choice.id.empty()) values.push_back(choice.name);
+                break;
+            default: break;
+            }
+            int widest = 0;
+            std::string value;
+            for (const std::string& v : values) {
+                if (width(kFont, v) > widest) widest = width(kFont, v), value = v;
+            }
+            fits("enhancements option", kFont, name + " / " + value, row_width - 2 * 18 - 12 - widest + width(kFont, " / " + value));
+        }
+        fits("enhancements", kFont, tr("ENHANCEMENTS"), row_width - 22);
+        // The notes under the window, centred on the screen.
+        for (const char* note : {"RESTART TO LOAD ITS GAME FILES", "GENERATING THE VOXEL MODEL", "VOXEL MODEL GENERATION FAILED",
+                                 "GAMEPAD RECOMMENDED", "GENERATED ON FIRST USE", "360 DEGREE MOVEMENT AND WALL SLIDING"})
+            fits("enhancements note", kFont, tr(note), Game::kScreenWidth - 2 * 20);
+
+        // The controller screen: names left of the values' column, values in it.
+        GamepadScreen pad(fonts, config, pad_focus);
+        const GamepadScreen::Rect pad_row = pad.row_rect(0), pad_value = pad.value_rect(0);
+        const int label_room = pad_value.x0 - pad_row.x0 - 8 - 4, value_room = pad_value.x1 - pad_value.x0 - 8 - 4;
+        for (int r = 0; r < GamepadScreen::kActionRows; ++r)
+            fits("controller action", GamepadScreen::kFont, tr(kPadActions[static_cast<std::size_t>(GamepadScreen::action_of(r))].label), label_room);
+        for (const char* label : {"AIM SPEED", "DEAD ZONE", "DEFAULTS", "BACK"})
+            fits("controller row", GamepadScreen::kFont, tr(label), label_room);
+        for (const char* label : kPadButtonLabels) fits("controller button", GamepadScreen::kFont, tr(label), value_room);
+        for (const char* label : {"NONE", "PRESS A KEY..."}) fits("controller value", GamepadScreen::kFont, tr(label), value_room);
+        // The hints under the rows (font 7), inside the frames.
+        for (const char* hint : {"PRESS A BUTTON OR PUSH A STICK   ESC: CANCEL", "CLICK: ASSIGN A BUTTON   DEL: CLEAR"})
+            fits("controller hint", 7, tr(hint), 600 - 2 * 10);
+        for (const char* hint : {"PRESS A KEY OR A MOUSE BUTTON   ESC: CANCEL", "CLICK: ASSIGN A KEY   DEL: CLEAR"})
+            fits("keyboard hint", 7, tr(hint), 624 - 2 * 10);
+        fits("keyboard title", kFont, tr("KEYBOARD AND MOUSE"), 600);
+
+        // The online question and the seed window: lines in the window
+        // (80..559, its frames 3 pixels in), names in their buttons.
+        const UpdatesQuestion question(fonts);
+        const int ask_room = 480 - 2 * 16;
+        for (const char* line : {"ONLINE UPDATES", "CHECK ONLINE FOR NEW VERSIONS", "AND NEWS OF THE PORT?"})
+            fits("question line", UpdatesQuestion::kFont, tr(line), ask_room);
+        const UpdatesQuestion::Rect yes = question.button(true);
+        for (const char* label : {"YES", "NO"}) fits("question button", UpdatesQuestion::kFont, tr(label), yes.x1 - yes.x0 + 1 - 2 * 8);
+        // The news window: its title, "no news", its "back" button (180 wide).
+        for (const char* text : {"NEWS", "NO NEWS"}) fits("news", NewsScreen::kFont, tr(text), 460);
+        fits("news back", NewsScreen::kFont, tr("BACK"), 180 - 2 * 8);
     }
     select_language("");
 }
@@ -1976,6 +2076,7 @@ int main(int argc, char** argv) {
     try {
         test_detection(data);
         test_online_texts_fit(data);
+        test_menu_texts_fit(data);
         test_shapes(data);
         test_tables(data);
         test_new_game(data);

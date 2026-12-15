@@ -1272,7 +1272,8 @@ void test_credits(const std::filesystem::path& data) {
 // notice and news (news_screen.hpp), with a fetch that reads no network.
 void test_online_menu(const std::filesystem::path& data) {
     Game game(data, test_saves(data));
-    game.config().check_updates = -1;  // the user's CRUSADER.CFG may hold an answer
+    // The user's CRUSADER.CFG may hold an answer.
+    game.config().check_updates = game.config().check_news = -1;
     game.config().news_read = 0;
     game.config().news_seen.clear();
     game.set_port_version("v1.77.0");
@@ -1314,7 +1315,8 @@ void test_online_menu(const std::filesystem::path& data) {
     press(game, 0x4D, true);
     CHECK(m->updates_question() && !m->updates_question()->yes_focused());
     press(game, 0x1C, false, 0x0D);
-    CHECK(!m->updates_question() && game.config().check_updates == 0 && fetches == 0);
+    CHECK(!m->updates_question() && game.config().check_updates == 0 && game.config().check_news == 0 &&
+          fetches == 0);
     press(game, 0x01, false, 0x1B);  // back to the game: not asked again
     press(game, 0x01, false, 0x1B);
     m = game.menu();
@@ -1322,13 +1324,13 @@ void test_online_menu(const std::filesystem::path& data) {
 
     // Asked again, yes (focused): the release and the news fetched.
     press(game, 0x01, false, 0x1B);
-    game.config().check_updates = -1;
+    game.config().check_updates = game.config().check_news = -1;
     press(game, 0x01, false, 0x1B);
     m = game.menu();
     CHECK(m && m->updates_question());
     if (!m) return;
     press(game, 0x1C, false, 0x0D);
-    CHECK(game.config().check_updates == 1 && fetches == 2);
+    CHECK(game.config().check_updates == 1 && game.config().check_news == 1 && fetches == 2);
     CHECK(game.latest_release() && game.news().size() == 2);  // tomorrow's is not shown yet
     CHECK(m->has_news() && !game.news().empty() && game.news()[0].title == "HIER");
 
@@ -1400,9 +1402,30 @@ void test_online_menu(const std::filesystem::path& data) {
     press(game, 0x1C, false, 0x0D);
     CHECK(!m->news_screen() && game.menu() == m);
 
-    // Switched off in the enhancements window: no notice, no news.
+    // Switched off in the enhancements window, each on its own: the notice
+    // ("mises a jour"), the news ("nouveautes").
     game.config().check_updates = 0;
+    CHECK(m->has_news() && !m->has_update());
+    game.config().check_news = 0;
     CHECK(!m->has_news() && !m->has_update());
+    game.config().check_updates = 1;
+    CHECK(!m->has_news() && m->has_update());
+
+    // The news off from the start: only the release is fetched.
+    Game updates_only(data, test_saves(data));
+    updates_only.config().check_updates = 1;
+    updates_only.config().check_news = 0;
+    updates_only.set_port_version("v1.77.0");
+    std::vector<std::string> urls;
+    updates_only.enable_online(
+        [&](const std::string& url) -> std::optional<std::string> {
+            urls.push_back(url);
+            if (url == kLatestReleaseUrl) return R"({"tag_name": "v1.79.0", "html_url": "https://example.org/r"})";
+            return news_json;
+        },
+        [](const std::string&) {}, true);
+    CHECK(urls.size() == 1 && urls[0] == kLatestReleaseUrl);
+    CHECK(updates_only.latest_release() && updates_only.news().empty());
 }
 
 // Port addition: the update button installs the new version itself (core/
@@ -1436,7 +1459,7 @@ void test_self_update_menu(const std::filesystem::path& data) {
     std::string opened;
 
     const auto make_game = [&](Game& game, bool with_self_update) {
-        game.config().check_updates = 1;
+        game.config().check_updates = game.config().check_news = 1;
         game.config().news_seen.clear();
         game.set_port_version("v1.77.0");
         game.enable_online(
@@ -7853,7 +7876,7 @@ void test_unreachable_items_dropped(const std::filesystem::path& data) {
     }
 }
 
-// Glass debris (GameConfig::glass_debris) on the glass walls of MISSION 6:
+// Glass debris (GameConfig::debris) on the glass walls of MISSION 6:
 // a bullet breaks wall 4261 (GLASS_EW) and its pile's pieces fly west, the
 // way the shot went, and come to rest scattered there, the pile in their
 // middle; a blast beside them throws them away; an explosive shot throws
@@ -8389,7 +8412,7 @@ void test_christmas_snow(const std::filesystem::path& data) {
 void test_glass_debris(const std::filesystem::path& data) {
     constexpr ObjId kWall = 4261;
     Game game(data, test_saves(data));
-    game.config().glass_debris = true;
+    game.config().debris = true;
     game.load_save_file(test_saves(data) / "mission6-murs-de-verre.sav");
     World& w = game.world();
     const Item* wall = w.get(kWall);
