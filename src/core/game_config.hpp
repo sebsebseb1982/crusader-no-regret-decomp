@@ -237,6 +237,10 @@ public:
     // violence, movies...) and what is not part of the game (bindings,
     // controller, language, news, window) is kept.
     GameConfig without_enhancements() const;
+    // Not written: the file had no key of the enhancements window (a fresh
+    // install, set_fresh_install_defaults). The game then asks the player
+    // once which game to play (Game::enable_edition_choice).
+    bool fresh_install() const { return fresh_install_; }
 
     std::string text() const;
     // The file has a line for `key` (in lower case).
@@ -250,6 +254,7 @@ private:
     void erase(std::string_view key);
 
     std::vector<std::string> lines_;  // as read, without line ends
+    bool fresh_install_ = false;
 };
 
 }  // namespace crusader

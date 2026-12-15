@@ -1989,6 +1989,10 @@ void test_menu_texts_fit(const std::filesystem::path& data) {
         const int ask_room = 480 - 2 * 16;
         for (const char* line : {"ONLINE UPDATES", "CHECK ONLINE FOR NEW VERSIONS", "AND NEWS OF THE PORT?"})
             fits("question line", UpdatesQuestion::kFont, tr(line), ask_room);
+        for (const char* line : {"CHOOSE YOUR GAME", "ORIGINAL: NO ENHANCEMENTS", "THEY CAN BE CHANGED IN OPTIONS"})
+            fits("edition line", EditionQuestion::kFont, tr(line), ask_room);
+        for (const char* label : {"ORIGINAL", "ENHANCED"})
+            fits("edition button", EditionQuestion::kFont, tr(label), EditionQuestion::kButtonWidth - 2 * 8);
         const UpdatesQuestion::Rect yes = question.button(true);
         for (const char* label : {"YES", "NO"}) fits("question button", UpdatesQuestion::kFont, tr(label), yes.x1 - yes.x0 + 1 - 2 * 8);
         // The news window: its title, "no news", its "back" button (180 wide).
