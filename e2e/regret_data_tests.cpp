@@ -36,6 +36,7 @@
 #include "engine/world/attack.hpp"
 #include "engine/world/collision.hpp"
 #include "engine/world/inventory.hpp"
+#include "engine/world/item_selection.hpp"
 #include "engine/world/ceiling_lights.hpp"
 #include "engine/world/christmas_trees.hpp"
 #include "engine/world/lighting.hpp"
@@ -278,6 +279,49 @@ void test_saved_busy_items(const std::filesystem::path& data) {
     CHECK(loaded.get(timer)->flags & 0x1000);
     for (int i = 0; i < 4 * delay + 60 && (loaded.get(timer)->flags & 0x1000); ++i) game.update(kFrameUs);
     CHECK(!(loaded.get(timer)->flags & 0x1000));
+}
+
+// A monitor switched off in its map (status 0x1000 in FIXED.DAT: maps 5,
+// 11 and 19) keeps the bit through a load, and gets it back from a save
+// that lost it ("MISSION 6 5", map 11): where the player stood, the S
+// selection then offers the terminal's screen (MONITNS 0x102), not its foot
+// (WATCHNS 0x4C6), nearer, whose use did nothing visible.
+void test_switched_off_monitor(const std::filesystem::path& data) {
+    Game game(data, saves_dir());
+    game.set_start(11, 0x1E);
+    game.new_game(0);
+    game.update(kFrameUs);
+    const auto find = [](const World& w, std::uint16_t shape, std::int32_t x, std::int32_t y) {
+        ObjId found = 0;
+        w.for_each([&](const Item& i) {
+            if (i.shape == shape && i.x == x && i.y == y && !i.parent) found = i.id;
+        });
+        return found;
+    };
+    const auto off = [&find](const World& w) {
+        const Item* foot = w.get(find(w, 0x4C6, 3279, 30319));
+        return foot && (foot->flags & 0x1000);
+    };
+    const bool fresh = off(game.world());
+    const auto reload = [&game] {
+        game.save_game(LoadScreen::kNames);
+        game.load_save_file(saves_dir() / ("SAVEGAME." + std::to_string(LoadScreen::kNames)));
+    };
+    reload();
+    const bool kept = off(game.world());
+    if (Item* foot = game.world().get(find(game.world(), 0x4C6, 3279, 30319))) foot->flags &= ~0x1000;
+    reload();
+    World& w = game.world();
+    const bool restored = off(w);
+    const ObjId screen = find(w, 0x102, 3247, 30255);
+    w.move_item(1, 3269, 30369, 0);
+    start_selection(w, false);
+    const ObjId first = w.state.selection.items.empty() ? 0 : w.state.selection.items.front();
+    cancel_selection(w);
+    std::printf("switched-off monitor: bit %d in the map, %d after a load, %d back after a lost one; first offered %u (screen %u)\n",
+                fresh, kept, restored, first, screen);
+    CHECK(fresh && kept && restored);
+    CHECK(screen != 0 && first == screen);
 }
 
 // Wall guns saved firing (status 0x1000, their loop in event 0x20: No
@@ -2088,6 +2132,7 @@ int main(int argc, char** argv) {
         test_tables(data);
         test_new_game(data);
         test_saved_busy_items(data);
+        test_switched_off_monitor(data);
         test_wall_guns_after_load(data);
         test_spider_mine(data);
         test_keypad_autosave(data);

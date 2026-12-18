@@ -1094,7 +1094,13 @@ void Game::load_save_file(const std::filesystem::path& path) {
     // - The security monitors (WATCHNS, WATCHEW) hold it while their event
     //   0x20 runs (the text, then the camera view, until a move key); use()
     //   does nothing while it is set: the monitor could never be used again
-    //   (SEB4). That run is dropped, as the other processes.
+    //   (SEB4). That run is dropped, as the other processes. Three monitors
+    //   have the bit in their map record (FIXED.DAT, maps 5, 11 and 19):
+    //   switched off for good, use() and the S selection skip them; they
+    //   get it back below. Map 11's (WATCHNS 3279,30319,8) is the foot of a
+    //   terminal whose screen (MONITNS) is the computer: without the bit, it
+    //   came first in the selection, nearer than the screen, and its use did
+    //   nothing visible ("MISSION 6 5").
     // - A running timer (TIMER, event 0x20) and a rolling roller (ROLLB_NS,
     //   ROLLB_EW, event 0x21) loop while it is set; their start events and
     //   enterFastArea skip them while it is: the loop is started again (the
@@ -1176,6 +1182,27 @@ void Game::load_save_file(const std::filesystem::path& path) {
             hovers.push_back(i.id);
         }
     });
+    // The monitors switched off in the map get the bit back (saves of the
+    // port lost it, and the original never clears it: equip and use() stop
+    // at once while it is set). Matched by shape and place: monitors don't
+    // move, and their ids are not those of the map.
+    if (world_->current_map() > 0) {
+        std::vector<FixedRecord> off;
+        for (const FixedRecord& r : read_fixed_map(fixed_, static_cast<std::size_t>(world_->current_map()))) {
+            if (!(r.flags & 0x1000) || (r.flags & kItemContained) || !usecode.has_class(r.shape)) continue;
+            const std::string cls = usecode.class_name(r.shape);
+            if (cls == "WATCHNS" || cls == "WATCHEW") off.push_back(r);
+        }
+        std::vector<ObjId> monitors;
+        world_->for_each([&](const Item& i) {
+            if (i.parent) return;
+            const bool in_map = std::any_of(off.begin(), off.end(), [&](const FixedRecord& r) {
+                return r.shape == i.shape && r.x == i.x && r.y == i.y && r.z == (i.z & 0xFF);
+            });
+            if (in_map) monitors.push_back(i.id);
+        });
+        for (ObjId id : monitors) world_->get(id)->flags |= 0x1000;
+    }
     if (world_->hooks().start_event) {
         for (const auto& [id, event] : restarts) world_->hooks().start_event(id, event);
     }
