@@ -74,8 +74,9 @@ namespace {
 using Entry = EnhancementsScreen::Entry;
 using Page = EnhancementsScreen::Page;
 
-constexpr Entry kMainEntries[] = {Entry::Controls, Entry::Display, Entry::Effects,
+constexpr Entry kMainEntries[] = {Entry::Controls, Entry::Display, Entry::Audio, Entry::Effects,
                                   Entry::Game,     Entry::Bonus,   Entry::Back};
+constexpr Entry kAudioEntries[] = {Entry::Filter, Entry::Back};
 constexpr Entry kControlsEntries[] = {Entry::Keyboard,   Entry::Pad,         Entry::Directional, Entry::Aim,
                                       Entry::Draw,       Entry::PreciseAim,  Entry::Run,
                                       Entry::Vibration,  Entry::VibrationIntensity, Entry::AnalogueMovement, Entry::Back};
@@ -104,6 +105,7 @@ std::string button_label(Entry entry) {
     switch (entry) {
     case Entry::Controls: return tr("CONTROLS");
     case Entry::Display: return tr("DISPLAY");
+    case Entry::Audio: return tr("AUDIO");
     case Entry::Effects: return tr("EFFECTS");
     case Entry::Game: return tr("GAME");
     case Entry::Bonus: return tr("BONUS");
@@ -120,6 +122,7 @@ Page page_of(Entry entry) {
     switch (entry) {
     case Entry::Controls: return Page::Controls;
     case Entry::Display: return Page::Display;
+    case Entry::Audio: return Page::Audio;
     case Entry::Effects: return Page::Effects;
     case Entry::Game: return Page::Game;
     case Entry::Bonus: return Page::Bonus;
@@ -162,6 +165,7 @@ std::string EnhancementsScreen::option_name(Entry entry) {
     case Entry::Flashlight: return tr("FLASHLIGHT");
     case Entry::CeilingLights: return tr("CEILING LIGHTS");
     case Entry::Ambient: return tr("AMBIENT LIGHT");
+    case Entry::Filter: return tr("DIGITAL FILTER");
     case Entry::Impact: return tr("IMPACT MARKS");
     case Entry::Blood: return tr("BLOOD");
     case Entry::Casings: return tr("CASINGS");
@@ -185,6 +189,7 @@ std::span<const EnhancementsScreen::Entry> EnhancementsScreen::entries() const {
     switch (page_) {
     case Page::Controls: return kControlsEntries;
     case Page::Display: return kDisplayEntries;
+    case Page::Audio: return kAudioEntries;
     case Page::Effects: return kEffectsEntries;
     case Page::Game: return kGameEntries;
     case Page::Bonus:
@@ -235,6 +240,7 @@ void EnhancementsScreen::draw(Surface8& screen) const {
     const std::string title = page_ == Page::Main ? tr("ENHANCEMENTS")
                               : page_ == Page::Controls ? button_label(Entry::Controls)
                               : page_ == Page::Display  ? button_label(Entry::Display)
+                              : page_ == Page::Audio    ? button_label(Entry::Audio)
                               : page_ == Page::Effects  ? button_label(Entry::Effects)
                               : page_ == Page::Game     ? button_label(Entry::Game)
                                                         : button_label(Entry::Bonus);
@@ -327,6 +333,9 @@ void EnhancementsScreen::draw(Surface8& screen) const {
         case Entry::Ambient:
             value = std::to_string(config_->ambient_light) + "%";
             break;
+        case Entry::Filter:
+            on = config_->filter;
+            break;
         case Entry::Impact:
             on = config_->impact_marks;
             break;
@@ -415,6 +424,11 @@ void EnhancementsScreen::draw(Surface8& screen) const {
         const int width = TextWriter(*fonts_, kFont).measure(note).width;
         print_tinted(screen, *fonts_, (screen.width - width) / 2, panel_y1 + 30, note, kDimGreen);
     }
+    if (focus_ == row_of(Entry::Filter)) {
+        const std::string note = tr("SOFTENS THE HIGH FREQUENCIES");
+        const int width = TextWriter(*fonts_, kFont).measure(note).width;
+        print_tinted(screen, *fonts_, (screen.width - width) / 2, panel_y1 + 30, note, kDimGreen);
+    }
 }
 
 // @orig none: port-only enhancements window
@@ -433,6 +447,7 @@ void EnhancementsScreen::back() {
     }
     const Entry from = page_ == Page::Controls ? Entry::Controls
                        : page_ == Page::Display ? Entry::Display
+                       : page_ == Page::Audio   ? Entry::Audio
                        : page_ == Page::Effects ? Entry::Effects
                        : page_ == Page::Game    ? Entry::Game
                                                 : Entry::Bonus;
@@ -449,6 +464,7 @@ void EnhancementsScreen::activate(int row) {
     switch (list[static_cast<std::size_t>(row)]) {
     case Entry::Controls:
     case Entry::Display:
+    case Entry::Audio:
     case Entry::Effects:
     case Entry::Game:
     case Entry::Bonus: open(page_of(list[static_cast<std::size_t>(row)])); break;
@@ -480,6 +496,8 @@ void EnhancementsScreen::activate(int row) {
     case Entry::Flashlight: config_->flashlight = !config_->flashlight; break;
     case Entry::CeilingLights: config_->ceiling_lights = !config_->ceiling_lights; break;
     case Entry::Ambient: config_->ambient_light = (config_->ambient_light + 5) % 105; break;
+    // The options screen hands it to the mixer (OptionsScreen::close_enhancements_if_done).
+    case Entry::Filter: config_->filter = !config_->filter; break;
     case Entry::Impact: config_->impact_marks = !config_->impact_marks; break;
     case Entry::Blood:
         // Off, on, gore, off.

@@ -2010,7 +2010,8 @@ void test_menu_texts_fit(const std::filesystem::path& data) {
         fits("enhancements", kFont, tr("ENHANCEMENTS"), row_width - 22);
         // The notes under the window, centred on the screen.
         for (const char* note : {"RESTART TO LOAD ITS GAME FILES", "GENERATING THE VOXEL MODEL", "VOXEL MODEL GENERATION FAILED",
-                                 "GAMEPAD RECOMMENDED", "GENERATED ON FIRST USE", "360 DEGREE MOVEMENT AND WALL SLIDING"})
+                                 "GAMEPAD RECOMMENDED", "GENERATED ON FIRST USE", "360 DEGREE MOVEMENT AND WALL SLIDING",
+                                 "SOFTENS THE HIGH FREQUENCIES"})
             fits("enhancements note", kFont, tr(note), Game::kScreenWidth - 2 * 20);
 
         // The controller screen: names left of the values' column, values in it.

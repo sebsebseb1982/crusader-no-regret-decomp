@@ -211,9 +211,9 @@ void test_enhancements_pages() {
     int pad_focus = 0;
     EnhancementsScreen screen(fonts, config, pad_focus);
     // The first page: a row per page, "retour" last.
-    CHECK(screen.page() == Page::Main && screen.entries().size() == 6 && screen.entries().back() == Entry::Back);
+    CHECK(screen.page() == Page::Main && screen.entries().size() == 7 && screen.entries().back() == Entry::Back);
     // Every page ends with "retour" and fits the window.
-    for (Entry page : {Entry::Controls, Entry::Display, Entry::Effects, Entry::Game, Entry::Bonus}) {
+    for (Entry page : {Entry::Controls, Entry::Display, Entry::Audio, Entry::Effects, Entry::Game, Entry::Bonus}) {
         EnhancementsScreen s(fonts, config, pad_focus);
         choose(s, page);
         CHECK(s.page() != Page::Main && s.focus() == 0 && s.entries().back() == Entry::Back);
@@ -223,6 +223,17 @@ void test_enhancements_pages() {
     choose(screen, Entry::AnalogueMovement);
     CHECK(config.analogue_movement && !config.voxel_silencer);
     choose(screen, Entry::Back);
+    // Audio: the mixer's digital filter (on by default, as the original's
+    // CRUSADER.CFG), which No Regret's options screen no longer shows.
+    choose(screen, Entry::Audio);
+    CHECK(screen.page() == Page::Audio && screen.entries().size() == 2);
+    CHECK(config.filter);
+    choose(screen, Entry::Filter);
+    CHECK(!config.filter);
+    choose(screen, Entry::Filter);
+    CHECK(config.filter);
+    screen.key(gump_key::kEscape);
+    CHECK(screen.page() == Page::Main && screen.focus() == screen.row_of(Entry::Audio));
     // Effects: both toggles on their own.
     choose(screen, Entry::Effects);
     choose(screen, Entry::Blood);

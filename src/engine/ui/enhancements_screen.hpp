@@ -1,7 +1,7 @@
 #pragma once
 // The enhancements window (port addition, the original has nothing like it),
 // opened from the options screen's "ameliorations" button (a "+" icon and its
-// name). It gathers what the port adds to the original options, on five
+// name). It gathers what the port adds to the original options, on six
 // pages listed by its first one:
 // - "controles": the keyboard and mouse screen (keyboard_screen.hpp), the
 //   controller screen (gamepad_screen.hpp), the
@@ -22,6 +22,11 @@
 //   controlled NPC stays at the centre of the screen, then the 3D lighting
 //   and its options, "qualite eclairage" (GameConfig::lighting_quality:
 //   basse, moyenne, haute) among them;
+// - "audio": "filtre numerique" (GameConfig::filter): the mixer's
+//   oversampling (AsylumMixer::set_filter), each output the mean of the sum
+//   and the one before. No Remorse sets it on its options screen; No Regret
+//   gave that line to "moviehicolor" and kept the setting in CRUSADER.CFG
+//   only, so the port offers it here;
 // - "effets": "impacts" (GameConfig::impact_marks): shots mark the scenery,
 //   "sang" (GameConfig::blood_marks, gore_mode): off, the wounded
 //   bleed on it, or "gore": much more, and "douilles" (GameConfig::casings):
@@ -82,14 +87,16 @@ void draw_plus_icon(Surface8& screen, int x, int y, int size, std::uint8_t colou
 
 class EnhancementsScreen {
 public:
-    enum class Page { Main, Controls, Display, Effects, Game, Bonus };
+    enum class Page { Main, Controls, Display, Audio, Effects, Game, Bonus };
     enum class Entry {
         // The first page: one row per page.
-        Controls, Display, Effects, Game, Bonus,
+        Controls, Display, Audio, Effects, Game, Bonus,
         // Controls.
         Keyboard, Pad, Directional, Aim, Draw, PreciseAim, Run, Vibration, VibrationIntensity,
         // Display.
         Native, Zoom, Smooth, FrameRate, Follow, Lighting, LightingQuality, Smoke, Flashlight, CeilingLights, Ambient,
+        // Audio.
+        Filter,
         // Effects.
         Impact, Blood, Casings, BarrelLeaks, Debris, LaserSight, LaserColour,
         // Game.

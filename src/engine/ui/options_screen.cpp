@@ -345,6 +345,8 @@ void OptionsScreen::open_enhancements() {
 // @orig none: port addition. As the menu names itself again when this screen
 // closes (13B8:08A8), this screen does when the enhancements window closes.
 void OptionsScreen::close_enhancements_if_done() {
+    // The window's AUDIO page changes the filter: the mixer hears it at once.
+    if (enh_ && audio_) audio_->mixer.set_filter(config_->filter);
     if (!enh_ || !enh_->closed()) return;
     enh_.reset();
     if (audio_ && audio_->enhancements_voice) audio_->play_sfx(kRegretOpenSound);

@@ -70,7 +70,7 @@ The original has nothing like it. This screen gathers every option the port adds
 - Rows 26 px apart, 9 at most on a page, BACK / RETOUR last. The focused row is bright green (`0x0C`); the others are dark green (`0x75`).
 - An on/off option shows its name on the left and its value on the right: ON / OFF (French: MARCHE / ARRET).
 
-**Pages.** The first page has one row per page: CONTROLS / CONTROLES, DISPLAY / AFFICHAGE, EFFECTS / EFFETS, GAME / JEU, BONUS / BONUS, then BACK / RETOUR, which closes the window.
+**Pages.** The first page has one row per page: CONTROLS / CONTROLES, DISPLAY / AFFICHAGE, AUDIO / AUDIO, EFFECTS / EFFETS, GAME / JEU, BONUS / BONUS, then BACK / RETOUR, which closes the window.
 
 *CONTROLS / CONTROLES*
 
@@ -101,6 +101,12 @@ The original has nothing like it. This screen gathers every option the port adds
 | FLASHLIGHT / LAMPE TORCHE | With the 3D lighting: the Silencer's lamp lights in front of him (section 7d); on by default, L or the controller's FLASHLIGHT action (Select) switches it in play | `flashlight` |
 | CEILING LIGHTS / PLAFONNIERS | With the 3D lighting: lamps under the rooms' ceilings light them, placed by hand room by room (section 7d); on by default | `ceilinglights` |
 | AMBIENT LIGHT / LUMIERE AMBIANTE | With the 3D lighting: how bright the scene stays where no lamp reaches, 0 to 100 % by 5 (left / right); 85 % by default | `ambientlight` |
+
+*AUDIO / AUDIO*
+
+| Row (EN / FR) | Effect | CFG key |
+|---|---|---|
+| DIGITAL FILTER / FILTRE NUMERIQUE | The original mixer's oversampling (ASYLUM.DLL): each sample sent to the card is the mean of the mix and the one before, a gentle low-pass that softens the high frequencies and the grain of the 8-bit samples; heard at once; on by default. No Remorse sets it on its Options screen; No Regret gave that line to the movies in 16-bit colours and kept the filter in `CRUSADER.CFG` only | `filter` |
 
 *EFFECTS / EFFETS*
 
