@@ -40,8 +40,9 @@
 //   of and held (scenery_debris.hpp), and blasts blow them about;
 // - "jeu": "sauvegarde auto" (GameConfig::autosave): the game saves itself at
 //   the key moments of a mission, "ia avancee" (GameConfig::advanced_ai):
-//   the enemies hunt the player (hunt.hpp), and "langue" (GameConfig::language): the
-//   language of the port's texts, auto (the data's), then the others offered
+//   the enemies hunt the player (hunt.hpp), "tir en mouvement"
+//   (GameConfig::fire_on_move): the player fires while he walks
+//   (moving_fire.hpp), and "langue" (GameConfig::language): the language of the port's texts, auto (the data's), then the others offered
 //   (language.hpp), in turn, "mises a jour" (GameConfig::check_updates):
 //   the main menu's update notice, and "nouveautes" (GameConfig::
 //   check_news): its news (news_screen.hpp);
@@ -102,7 +103,7 @@ public:
         // Effects.
         Impact, Blood, Casings, BarrelLeaks, Debris, LaserSight, LaserColour,
         // Game.
-        Autosave, AdvancedAi, Language, Updates, News, VoxelSilencer, AnalogueMovement,
+        Autosave, AdvancedAi, FireOnMove, Language, Updates, News, VoxelSilencer, AnalogueMovement,
         // Bonus.
         Minigun, Railgun, Christmas, RemainsLoot,
         // Last on every page.

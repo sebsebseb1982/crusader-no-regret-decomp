@@ -2,6 +2,7 @@
 
 #include "engine/world/actor_anim.hpp"
 #include "engine/world/aim_mode.hpp"
+#include "engine/world/moving_fire.hpp"
 #include "engine/world/attack.hpp"
 
 #include <algorithm>
@@ -66,6 +67,20 @@ bool action_redirectable(GameState::MouseTurn& mouse, std::uint32_t now, std::ui
                   0x23, 0x24, 0x2C, 2, 0x2D, 7, 0xC, 0x27, 0x19});
 }
 
+// @orig 1138:12CF (the test of a release)
+bool AvatarMover::moving_key_down() const {
+    return keyboard_.down(kKeyUp, true) || keyboard_.down(kKeyDown, true) ||
+           keyboard_.down(kKeyLeft, true) || keyboard_.down(kKeyRight, true) ||
+           keyboard_.down(kKeyUp, false) || keyboard_.down(kKeyDown, false) ||
+           keyboard_.down(kKeyLeft, false) || keyboard_.down(kKeyRight, false) ||
+           keyboard_.down(kKeyHome, true) || keyboard_.down(kKeyPgUp, true) ||
+           keyboard_.down(kKeyEnd, true) || keyboard_.down(kKeyPgDn, true) ||
+           keyboard_.down(kKeySlash, true) ||
+           (keypad_diagonals_held_ &&
+            (keyboard_.down(kKeyHome, false) || keyboard_.down(kKeyPgUp, false) ||
+             keyboard_.down(kKeyEnd, false) || keyboard_.down(kKeyPgDn, false)));
+}
+
 std::uint16_t AvatarMover::last_anim() const {
     auto r = world_.npc_record(actor());
     return r.empty() ? 0 : static_cast<std::uint16_t>(r[npc::kLastAnim] | r[npc::kLastAnim + 1] << 8);
@@ -103,6 +118,9 @@ bool AvatarMover::handle_key(const GameKeyEvent& e) {
     const bool not_moving = stance_not_moving(world_, a_id);
     // The weapon itself (Actor::getActiveWeapon): its slot may be left empty.
     const bool has_weapon = world_.active_weapon(a_id) != 0;
+    // Port addition (moving_fire.hpp): firing, he walks with his gun out.
+    const bool armed = walks_armed(kernel_, world_);
+    const bool advancing = armed && armed_advance(last);
     const bool holstered_run = a_id == 1 && world_.free_player_movement() && !in_combat(world_, a_id);
     const int run = has_weapon && !holstered_run ? 0x30 : 3;
     const int start_run = holstered_run ? 0x26 : 0x22;
@@ -118,17 +136,7 @@ bool AvatarMover::handle_key(const GameKeyEvent& e) {
     int action = kNone;
     if (!e.pressed) {
         // Release: when no movement key is left down, stand.
-        const bool any_down = keyboard_.down(kKeyUp, true) || keyboard_.down(kKeyDown, true) ||
-                              keyboard_.down(kKeyLeft, true) || keyboard_.down(kKeyRight, true) ||
-                              keyboard_.down(kKeyUp, false) || keyboard_.down(kKeyDown, false) ||
-                              keyboard_.down(kKeyLeft, false) || keyboard_.down(kKeyRight, false) ||
-                              keyboard_.down(kKeyHome, true) || keyboard_.down(kKeyPgUp, true) ||
-                              keyboard_.down(kKeyEnd, true) || keyboard_.down(kKeyPgDn, true) ||
-                              keyboard_.down(kKeySlash, true) ||
-                              (keypad_diagonals_held_ &&
-                               (keyboard_.down(kKeyHome, false) || keyboard_.down(kKeyPgUp, false) ||
-                                keyboard_.down(kKeyEnd, false) || keyboard_.down(kKeyPgDn, false)));
-        if (any_down || !in(sc, {kKeyUp, kKeyDown, kKeyLeft, kKeyRight, kKeyHome, kKeyPgUp, kKeyEnd, kKeyPgDn,
+        if (moving_key_down() || !in(sc, {kKeyUp, kKeyDown, kKeyLeft, kKeyRight, kKeyHome, kKeyPgUp, kKeyEnd, kKeyPgDn,
                                  kKeySlash})) {
             return false;
         }
@@ -234,7 +242,7 @@ bool AvatarMover::handle_key(const GameKeyEvent& e) {
         if (!alt && !ctrl) {
             if (sc == kKeyCenter) {
                 if (e.count == 1) action = kneel ? 0x29 : 0x28;
-            } else if ((!regret || !kneel) && (last == 1 || run_start || running)) {
+            } else if ((!regret || !kneel) && (last == 1 || run_start || running || (advancing && absolute && !num_lock))) {
                 if (regret) action = !walk_only ? (sc == kKeySlash ? 0x38 : run) : 1;
                 else action = !walk_only ? run : (sc == kKeySlash ? run : 1);
             } else if (!special) {
@@ -355,6 +363,15 @@ bool AvatarMover::handle_key(const GameKeyEvent& e) {
         action = dir == d ? (!walk_only ? 0x26 : 1) : 0;
     }
     if (action == kNone) return false;
+    if (armed && !map_40) {
+        // The gun out; turning as he advances (the crosshair) does not stop him.
+        if (action == 1 || (advancing && action == 4)) {
+            action = 0x24;
+            stance_turn = false;
+        }
+        // A new direction: the crosshair with him.
+        if (advancing && absolute && d != dir) world_.state.aim.angle = 1000;
+    }
 
     // Turn codes become directions for the chosen action (16 or 8 directions).
     if (d == kDirTurnRight || d == kDirTurnLeft) {
@@ -362,7 +379,7 @@ bool AvatarMover::handle_key(const GameKeyEvent& e) {
         const int step = act && act->sixteen_directions() ? 1 : 2;
         d = (dir + (d == kDirTurnRight ? step : -step)) & 0xF;
     }
-    if (regret) return dispatch_regret(e, action, d, second, stance_turn, busy);
+    if (regret) return dispatch_regret(e, action, d, second, stance_turn, busy, advancing && absolute);
 
     if (!busy) {
         const Pid pid = do_anim(kernel_, world_, anims_, a_id, static_cast<std::uint16_t>(action), d);
@@ -373,9 +390,12 @@ bool AvatarMover::handle_key(const GameKeyEvent& e) {
         if (second != kNone) do_anim(kernel_, world_, anims_, a_id, static_cast<std::uint16_t>(second), d);
         return true;
     }
+    // Port addition (moving_fire.hpp): the shot gone, the move starts at once.
+    if (moving_fire_action(world_, a_id, static_cast<std::uint16_t>(action)) && shot_gone(kernel_, world_, anims_))
+        return do_anim(kernel_, world_, anims_, a_id, static_cast<std::uint16_t>(action), d, 10000, true) != 0;
     // Busy: turn the running animation when it allows it.
     if (dir == d) return false;
-    if (e.count == 1 || (last != 1 && !running && !run_start)) {
+    if (e.count == 1 || (last != 1 && !running && !run_start && !(advancing && absolute))) {
         ActorAnimProcess* current = current_anim(kernel_, a_id);
         if (current && action_redirectable(world_.state.mouse_turn, kernel_.ticks(), current->action(), !world_.remorse())) {
             current->set_direction(d);
@@ -396,7 +416,8 @@ bool AvatarMover::handle_key(const GameKeyEvent& e) {
 //   cut when the new action differs or is one of 0x3D, 0x3E, 0x17, 0x18, 5;
 //   the action then plays, unless an animation is left (doAnim with no
 //   queue: a held key, which repeats, does not stack animations).
-bool AvatarMover::dispatch_regret(const GameKeyEvent& e, int action, int d, int second, bool stance_turn, bool busy) {
+bool AvatarMover::dispatch_regret(const GameKeyEvent& e, int action, int d, int second, bool stance_turn, bool busy,
+                                  bool advancing) {
     const ObjId a_id = actor();
     const std::uint16_t last = last_anim();
     const int dir = world_.npc_direction(a_id) & 0xF;
@@ -407,6 +428,9 @@ bool AvatarMover::dispatch_regret(const GameKeyEvent& e, int action, int d, int 
     } else if (action != 0x3A && !kneeling_action(action)) {
         action = 0x29;
     }
+    // Port addition (moving_fire.hpp): the shot gone, the move starts at once.
+    if (busy && moving_fire_action(world_, a_id, static_cast<std::uint16_t>(action)) && shot_gone(kernel_, world_, anims_))
+        return do_anim(kernel_, world_, anims_, a_id, static_cast<std::uint16_t>(action), d, 10000, true) != 0;
     if (busy) {
         const ObjId controlled = world_.state.controlled_npc;
         if (dir == d) {
@@ -418,7 +442,7 @@ bool AvatarMover::dispatch_regret(const GameKeyEvent& e, int action, int d, int 
                 do_anim(kernel_, world_, anims_, a_id, 5, kDirCurrent, 0);
                 return true;
             }
-        } else if (e.count == 1 || (last != 1 && !running && !run_start)) {
+        } else if (e.count == 1 || (last != 1 && !running && !run_start && !advancing)) {
             ActorAnimProcess* current = current_anim(kernel_, a_id);
             if (current && action_redirectable(world_.state.mouse_turn, kernel_.ticks(), current->action(), true)) {
                 current->set_direction(d);

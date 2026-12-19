@@ -47,6 +47,9 @@ public:
     // 7 started him again: a run broke off at each turn to a diagonal.
     void set_keypad_diagonals_held(bool on) { keypad_diagonals_held_ = on; }
 
+    // A movement key is down (what a release looks at before he stands).
+    bool moving_key_down() const;
+
 private:
     std::uint16_t last_anim() const;
     bool kneeling() const;
@@ -56,7 +59,10 @@ private:
     const AnimDat& anims_;
     const Keyboard& keyboard_;
     bool keypad_diagonals_held_ = false;
-    bool dispatch_regret(const GameKeyEvent& e, int action, int d, int second, bool stance_turn, bool busy);
+    // `advancing` (port addition, moving_fire.hpp): the armed advance under an
+    // absolute key, which a held key does not turn again, as for a walk.
+    bool dispatch_regret(const GameKeyEvent& e, int action, int d, int second, bool stance_turn, bool busy,
+                         bool advancing);
 };
 
 // CRUSADER.C 0F8D: actions whose direction may change while they run; a

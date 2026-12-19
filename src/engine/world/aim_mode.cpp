@@ -2,6 +2,7 @@
 
 #include "engine/world/actor_anim.hpp"
 #include "engine/world/attack.hpp"
+#include "engine/world/moving_fire.hpp"
 #include "engine/world/projectile.hpp"
 #include "engine/world/sprite_process.hpp"
 
@@ -198,7 +199,8 @@ void aim_after_do_anim(Kernel& kernel, World& world, const AnimDat& anims, ObjId
         enter_aim_mode(kernel, world, anims);
     } else {
         leave_aim_mode(kernel, world);
-        if (world.hooks().reset_fire) world.hooks().reset_fire();
+        // Port addition (moving_fire.hpp): the moves he fires during go on firing.
+        if (world.hooks().reset_fire && !moving_fire_action(world, actor, action)) world.hooks().reset_fire();
     }
     if (turn_action(world, action)) {
         if (auto* anim = dynamic_cast<ActorAnimProcess*>(kernel.get(pid))) anim->mark_turning();
