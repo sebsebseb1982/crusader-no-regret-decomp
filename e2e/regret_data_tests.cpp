@@ -2211,6 +2211,108 @@ void test_advanced_ai(const std::filesystem::path& data) {
     }
 }
 
+// Port addition, the advanced AI (activity.hpp): an idle guard of the first map,
+// the only NPC around. In sight of the player it fights at once when it faces
+// him; out of his sight it hears him fire, and only knows where he fired from,
+// also when it paces first (activity 12 is No Regret's own there).
+void test_advanced_ai_alert(const std::filesystem::path& data) {
+    struct Case { bool in_sight, facing, shoot; std::uint8_t alarmed; };
+    for (const Case c : {Case{true, true, false, 5}, Case{true, false, false, 5}, Case{false, false, false, 5},
+                         Case{false, false, true, 5}, Case{false, false, true, 12}}) {
+        Game game(data, saves_dir());
+        game.config().advanced_ai = true;
+        game.new_game(0);
+        for (int i = 0; i < 300 && game.in_movie(); ++i) game.update(kFrameUs);
+        for (int i = 0; i < 360; ++i) game.update(kFrameUs);
+        World& w = game.world();
+        const AnimDat& anims = game.animations();
+        ObjId guard = 0;
+        for (ObjId id = 2; id < 0x100; ++id) {
+            const Item* i = w.get(id);
+            if (!i || w.is_dead(id)) continue;
+            if (guard == 0 && w.active_weapon(id) != 0 && takes_full_bullet_damage(w, i->shape) &&
+                anims.action(i->shape, 0x24) && anims.action(i->shape, 0x24)->looping())
+                guard = id;
+            w.move_item(id, i->x, i->y, 0xFE);
+        }
+        CHECK(guard != 0);
+        if (guard == 0) return;
+        const World::Point player = w.location(*w.get(1));
+        w.set_view_size(1200, 720);
+        w.set_camera(player.x, player.y, player.z & 0xFF);
+        game.update(kFrameUs);
+        RouteSearch flood(w, anims, 1, 1, {}, -1, 2500);
+        flood.advance(2500);
+        bool placed = false;
+        World::Point at{};
+        for (const auto& place : flood.places()) {
+            if (place.cost < (c.in_sight ? 200 : 450)) continue;
+            at = place.at;
+            w.move_item(guard, at.x, at.y, at.z);
+            if (!w.is_mostly_in_combat_zone(*w.get(guard))) continue;
+            const bool sees = sees_target(w, anims, guard, 1) &&
+                              fire_distance(w, anims, guard, 1, direction_8(at.x, at.y, player.x, player.y)) != 0;
+            placed = c.in_sight ? sees : !sees_target(w, anims, guard, 1) && range_if_visible(w, guard, 1) == 0;
+            if (placed) break;
+        }
+        CHECK(placed);
+        if (!placed) return;
+        clear_in_combat(game.kernel(), w, anims, guard);
+        auto r = w.npc_record(guard);
+        r[npc::kStance] &= static_cast<std::uint8_t>(~0x01);
+        r[npc::kDefaultActivity + 2] = 1, r[npc::kDefaultActivity + 3] = 0;
+        r[npc::kDefaultActivity + 4] = c.alarmed, r[npc::kDefaultActivity + 5] = 0;
+        r[npc::kActivity] = r[npc::kActivity + 1] = 0;
+        set_activity(game.kernel(), w, anims, guard, 1);
+        const int towards = direction_8(at.x, at.y, player.x, player.y);
+        do_anim(game.kernel(), w, anims, guard, 0, c.facing ? towards : (towards + 8) & 0xF, 10000, false);
+        for (int f = 0; f < 3; ++f) game.kernel().run_slice();
+        CHECK(!in_combat(w, guard));
+        if (c.shoot) fire_weapon(game.kernel(), w, anims, 1, 0, 0, 32, 0, 1, false);
+        // Then he is gone: always somewhere of the view it does not see.
+        const auto vanish = [&] {
+            const auto hidden = [&] {
+                return w.is_partly_in_combat_zone(*w.get(1)) && !sees_target(w, anims, guard, 1);
+            };
+            const Item& p = *w.get(1);
+            if ((p.x != player.x || p.y != player.y) && hidden()) return;
+            for (const auto& place : flood.places()) {
+                if (std::max(std::abs(place.at.x - player.x), std::abs(place.at.y - player.y)) < 0x60) continue;
+                w.move_item(1, place.at.x, place.at.y, place.at.z);
+                if (hidden()) return;
+            }
+        };
+        // What it knows until it sees him.
+        const auto from_noise = [&](const World::Point& p) {
+            return std::max(std::abs(p.x - player.x), std::abs(p.y - player.y));
+        };
+        int fights = -1, nearest = from_noise(at), knew = 0;
+        const int first = nearest;
+        bool guessed = false, paced = false;
+        for (int f = 0; f < (c.shoot ? 12 * 60 : 3 * 60); ++f) {
+            if (auto p = w.npc_record(1); !p.empty()) p[0] = 0xFF, p[1] = 0;
+            if (c.shoot) vanish();
+            game.update(kFrameUs);
+            if (!w.get(guard) || w.is_dead(guard)) break;
+            if (fights < 0 && in_combat(w, guard)) fights = f;
+            if (!c.shoot) continue;
+            if (sees_target(w, anims, guard, 1)) break;
+            const auto* a = dynamic_cast<AttackProcess*>(game.kernel().find_process(guard, AttackProcess::kType));
+            if (!a || !a->hunting().started) continue;
+            ++knew;
+            guessed = guessed || a->hunting().seen_at != 0 || from_noise(a->hunting().known) != 0;
+            paced = paced || w.npc_word(guard, npc::kActivity) == 10;
+            nearest = std::min(nearest, from_noise(w.location(*w.get(guard))));
+        }
+        std::printf("advanced AI: guard in sight %d, facing %d, shot %d, alarmed %d: fights after %d; knew of the noise "
+                    "%d ticks, guessed %d, paced %d, from %d to %d of it\n", c.in_sight, c.facing, c.shoot, c.alarmed,
+                    fights, knew, guessed, paced, first, nearest);
+        CHECK((fights >= 0 && fights <= 12) == ((c.in_sight && c.facing) || c.shoot));
+        if (c.shoot) CHECK(knew > 0 && !guessed && nearest < first);
+        if (c.alarmed == 12) CHECK(paced);
+    }
+}
+
 int main(int argc, char** argv) {
     set_languages_dir(CRUSADER_LANGUAGES_DIR);  // the French texts (languages/fr/port.txt)
     if (argc < 2 || !std::filesystem::exists(std::filesystem::path(argv[1]) / "STATIC")) {
@@ -2231,6 +2333,7 @@ int main(int argc, char** argv) {
     }
     if (argc > 2 && std::string(argv[2]) == "--advanced-ai") {
         test_advanced_ai(data);
+        test_advanced_ai_alert(data);
         return failures == 0 ? 0 : 1;
     }
     if (argc > 2 && std::string(argv[2]) == "--wall-guns") {
@@ -2277,6 +2380,7 @@ int main(int argc, char** argv) {
         test_no_enhancements_voice_in_german(data);
         test_minigun(data);
         test_advanced_ai(data);
+        test_advanced_ai_alert(data);
     } catch (const std::exception& e) {
         std::fprintf(stderr, "FAIL: exception: %s\n", e.what());
         ++failures;
