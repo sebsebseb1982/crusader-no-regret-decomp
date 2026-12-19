@@ -375,6 +375,8 @@ add_executable(regret_data_tests e2e/regret_data_tests.cpp)
 target_link_libraries(regret_data_tests PRIVATE crusader_game crusader_editor_core)
 if(CRUSADER_GAME_DATA_TESTS)
     add_test(NAME regret_data_tests COMMAND regret_data_tests ${CRUSADER_DATA_DIR})
+    # The light of the bodies in flames, 0x656 included (No Regret's only).
+    add_test(NAME regret_burning_light_tests COMMAND game_tests ${CRUSADER_DATA_DIR} --burning-man)
     # The level editor reads and writes No Regret's maps and globs byte for byte.
     add_test(NAME editor_data_tests COMMAND editor_data_tests ${CRUSADER_DATA_DIR})
     # The Silencer's voxel library generated from the data (game/voxel_generator.hpp).
