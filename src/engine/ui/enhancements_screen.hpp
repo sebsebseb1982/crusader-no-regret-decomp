@@ -46,7 +46,8 @@
 //   the main menu's update notice, and "nouveautes" (GameConfig::
 //   check_news): its news (news_screen.hpp);
 // - "bonus": "minigun" (GameConfig::minigun): the MG-6 minigun sold by
-//   Weasel (No Remorse) and given by F10 (minigun.hpp), "mode noel"
+//   Weasel (No Remorse) and given by F10 (minigun.hpp), "rail gun"
+//   (GameConfig::railgun): the RG-1 rail gun, likewise (railgun.hpp), "mode noel"
 //   (GameConfig::christmas): the Christmas mode of 24 to 31 December
 //   (christmas_hat.hpp), offered only then (set_christmas_option), and
 //   "butin des cendres" (GameConfig::remains_loot): an enemy burnt, blown
@@ -103,7 +104,7 @@ public:
         // Game.
         Autosave, AdvancedAi, Language, Updates, News, VoxelSilencer, AnalogueMovement,
         // Bonus.
-        Minigun, Christmas, RemainsLoot,
+        Minigun, Railgun, Christmas, RemainsLoot,
         // Last on every page.
         Back,
     };

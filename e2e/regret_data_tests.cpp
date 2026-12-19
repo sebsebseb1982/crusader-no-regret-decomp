@@ -43,6 +43,7 @@
 #include "engine/world/christmas_trees.hpp"
 #include "engine/world/lighting.hpp"
 #include "engine/world/minigun.hpp"
+#include "engine/world/railgun.hpp"
 #include "engine/world/render.hpp"
 #include "engine/world/scenery_debris.hpp"
 #include "engine/world/projectile.hpp"
@@ -82,6 +83,23 @@ void shot(Game& game, const char* name) {
     Surface8 screen(Game::kScreenWidth, Game::kScreenHeight);
     game.render(screen);
     write_png(g_png_dir / name, screen, game.palette());
+}
+
+// The picture as the window shows it, in true colour, the beams drawn over.
+void shot_shown(Game& game, const char* name) {
+    if (g_png_dir.empty()) return;
+    Surface8 screen(Game::kScreenWidth, Game::kScreenHeight);
+    game.render(screen);
+    std::vector<std::uint32_t> argb;
+    const bool lit = game.render_lit(screen, argb);
+    if (!game.frame_overlays(screen, lit).draw(argb, lit)) {
+        write_png(g_png_dir / name, screen, game.palette());
+        return;
+    }
+    std::vector<std::uint8_t> rgb;
+    for (const std::uint32_t c : argb)
+        for (const int shift : {16, 8, 0}) rgb.push_back(static_cast<std::uint8_t>(c >> shift));
+    write_png_rgb(g_png_dir / name, screen.width, screen.height, rgb.data());
 }
 
 void shot_surface(const Surface8& screen, const Palette& palette, const char* name) {
@@ -2105,6 +2123,71 @@ void test_minigun(const std::filesystem::path& data) {
     CHECK(drawn == 16);
 }
 
+// The RG-1 rail gun (port addition, railgun.hpp) on No Regret's data: shape
+// 0x7F3 drawn in, its record named and without ammunition, F10 gives it, and
+// held two seconds its beam turns a guard in its line to dust (0x59C).
+void test_railgun(const std::filesystem::path& data) {
+    Game game(data, saves_dir());
+    game.config().voxel_silencer = false;
+    CHECK(game.railgun_art().installed());
+    CHECK(std::string(dtable::weapon_name(railgun::kWeapon)) == "RG-1 RAIL GUN");
+    CHECK(dtable::ammo_shape(railgun::kWeapon) == 0);
+    game.new_game(0);
+    for (int i = 0; i < 300 && game.in_movie(); ++i) game.update(kFrameUs);
+    for (int i = 0; i < 60; ++i) game.update(kFrameUs);
+    World& w = game.world();
+    w.state.cheats.enabled = w.state.cheats.on = true;
+    game.key(0x44, false, true, 0, 0);
+    game.key(0x44, false, false, 0, 0);
+    const ObjId gun = carried(w, railgun::kWeapon);
+    CHECK(gun != 0);
+    for (int s = weapon_slots(w).first; s <= weapon_slots(w).last; ++s)
+        if (gun && w.npc_equip(1, s) == gun) w.set_npc_word(1, npc::kWeapon, static_cast<std::uint16_t>(s));
+    CHECK(gun && w.active_weapon(1) == gun);
+    for (int i = 0; i < 300; ++i) game.update(kFrameUs);
+    w.npc_record(1)[npc::kDirection] = 4;
+    do_anim(game.kernel(), w, game.animations(), 1, 4, kDirCurrent);
+    for (int i = 0; i < 30; ++i) game.update(kFrameUs);
+    w.set_npc_word(1, npc::kEnergy, 2000);
+    // One guard in front of him, the others out of the way.
+    ObjId guard = 0;
+    const Item* player = w.get(1);
+    for (ObjId id = 2; id < 0x100; ++id) {
+        const Item* it = w.get(id);
+        if (!it || w.is_dead(id)) continue;
+        if (!guard && !it->off_map && w.npc_hp(id) != 0 && takes_full_bullet_damage(w, it->shape) &&
+            game.animations().action(it->shape, 0x12)) {
+            guard = id;
+            w.move_item(id, player->x + kDirectionDx[4] * 96, player->y + kDirectionDy[4] * 96, player->z);
+        } else {
+            w.move_item(id, it->x, it->y, 0xFE);
+        }
+    }
+    CHECK(guard != 0);
+    Surface8 screen(640, 480);
+    int fired_at = -1, spent = 0;
+    bool dust = false;
+    game.key(0x39, false, true, 0, ' ');
+    for (int i = 0; i < 200; ++i) {
+        const int energy = w.npc_mana(1);
+        game.update(kFrameUs);
+        game.render(screen);  // the gun's tip
+        const RailCharger* charger = railgun_charger(game.kernel(), w);
+        if (fired_at < 0 && charger && charger->shots() > 0) fired_at = i, spent = energy - w.npc_mana(1);
+        if (const Item* it = w.get(guard); it && it->shape == 0x59C) dust = true;
+        if (i == 100) shot_shown(game, "railgun-charge.png");
+        if (fired_at >= 0 && i == fired_at + 4) shot_shown(game, "railgun-beam.png");
+        if (fired_at >= 0 && i == fired_at + 20) shot_shown(game, "railgun-helix.png");
+    }
+    game.key(0x39, false, false, 0, 0);
+    std::printf("railgun: F10 gives gun %u, fired at frame %d for %d of energy, guard %s\n", gun, fired_at, spent,
+                dust ? "turned to dust" : "still whole");
+    CHECK(fired_at >= railgun::kChargeTicks - 2 && fired_at <= railgun::kChargeTicks + 40);
+    CHECK(dust && (w.is_dead(guard) || !w.get(guard)));
+    // A shot takes 500; the shield may take a guard's hit in the same frame.
+    CHECK(spent >= 500 && spent <= 800);
+}
+
 // Port addition, the advanced AI (hunt.hpp) on No Regret's data: two armed
 // humans of the first map, set side by side out of the player's sight, hunt
 // him for 40 s. They see him, hide between their bursts, and one goes round
@@ -2356,6 +2439,10 @@ int main(int argc, char** argv) {
         test_advanced_ai_alert(data);
         return failures == 0 ? 0 : 1;
     }
+    if (argc > 2 && std::string(argv[2]) == "--railgun") {
+        test_railgun(data);
+        return failures == 0 ? 0 : 1;
+    }
     if (argc > 2 && std::string(argv[2]) == "--wall-guns") {
         test_wall_guns_after_load(data);
         return failures == 0 ? 0 : 1;
@@ -2399,6 +2486,7 @@ int main(int argc, char** argv) {
         test_menu_voices(data);
         test_no_enhancements_voice_in_german(data);
         test_minigun(data);
+        test_railgun(data);
         test_advanced_ai(data);
         test_advanced_ai_alert(data);
     } catch (const std::exception& e) {

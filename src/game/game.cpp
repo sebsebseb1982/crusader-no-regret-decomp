@@ -118,6 +118,8 @@ WeaponVibration weapon_vibration(std::uint16_t shape) {
         return {15000, 9000, 55};
     case minigun::kWeapon:  // port addition: short and strong, twenty a second
         return {40000, 30000, 45};
+    case railgun::kWeapon:  // port addition: the strongest, for its one shot
+        return {65000, 52000, 260};
     default:
         return {};
     }
@@ -346,6 +348,9 @@ Game::Game(const std::filesystem::path& data, const std::filesystem::path& saves
     // the first world takes the typeflags).
     minigun_art_.install(shapes_, gumps_, typeflags_, palette_);
     if (minigun_art_.installed()) minigun_art_.install_carry(shapes_, weapon_overlay_, anims_, palette_);
+    // Port addition: the RG-1 rail gun, likewise.
+    railgun_art_.install(shapes_, gumps_, typeflags_, palette_);
+    if (railgun_art_.installed()) railgun_art_.install_carry(shapes_, weapon_overlay_, anims_, palette_);
     set_config(config_);
     reset_world();
     apply_voxel_config();
@@ -378,6 +383,9 @@ void Game::fire_frame(ObjId actor, int a, int b, int z) {
         });
         return;
     }
+    // Port addition (railgun.hpp): the rail gun's shot went off with its
+    // charge (rail_shot); his shot action is only its recoil.
+    if (source && actor == 1 && source->shape == railgun::kWeapon) return;
     ++shots_fired_;
     if (!source) return;
     int type = dtable::weapon(source->shape).fire_type();
@@ -415,6 +423,29 @@ void Game::fire_frame(ObjId actor, int a, int b, int z) {
     }
     const std::uint16_t sound = dtable::weapon(sound_shape).sound();
     if (sound != 0 && audio_) audio_->sources.retrigger(*world_, sound, actor);
+}
+
+// The shot of the player's rail gun: straight from the muzzle of the firing
+// frame for the game, from the gun's tip as drawn for the eye.
+// @orig none: port addition (the rail gun)
+void Game::rail_shot(ObjId npc, int a, int b, int z) {
+    const int dir = world_->npc_direction(npc) & 0xF;
+    ++shots_fired_;
+    last_rail_shot_ = fire_railgun(*kernel_, *world_, anims_, npc, a * 16, b * 16, z * 8, dir);
+    std::vector<World::Point> flashes = last_rail_shot_.pierced;
+    if (last_rail_shot_.wall) flashes.push_back(last_rail_shot_.to);
+    rail_beams_.add(gun_tip_ ? gun_tip_->at : last_rail_shot_.from, last_rail_shot_.to, flashes);
+    const WeaponVibration vibration = weapon_vibration(railgun::kWeapon);
+    vibrate(vibration.low_frequency, vibration.high_frequency, vibration.duration_ms);
+}
+
+// The charge at the gun's tip as last drawn, none when it is not charging.
+// @orig none: port addition (the rail gun)
+std::optional<RailBeams::Charge> Game::rail_charge() const {
+    const RailCharger* charger = kernel_ && gun_tip_ ? railgun_charger(*kernel_, *world_) : nullptr;
+    if (!charger || charger->charge() <= 0) return std::nullopt;
+    return RailBeams::Charge{{double(gun_tip_->at.x), double(gun_tip_->at.y), double(gun_tip_->at.z)},
+                             charger->charge()};
 }
 
 // @orig none: applying the port's settings
@@ -455,6 +486,7 @@ void Game::reset_world() {
     player_heading_valid_ = false;
     last_stick_heading_.reset();
     relative_heading_.reset();
+    rail_beams_.clear();
     // The sounds of the previous world go with it.
     if (audio_) {
         audio_->stop_all();
@@ -679,8 +711,14 @@ void Game::reset_world() {
         if (lighting_)
             lighting_->shot_fired(shooter, x, y, z, dir, fire_type, kernel_->ticks(), holds_minigun(*world_, shooter));
     };
+    hooks.charge_railgun = [this] {
+        charge_railgun(*kernel_, *world_, anims_, &railgun_sounds_,
+                       [this](ObjId npc, int a, int b, int z) { rail_shot(npc, a, b, z); });
+    };
     hooks.npc_wounded = [this](const Wound& wound) {
-        if (config_.blood_marks && world_->state.violence) {
+        // The rail gun vaporises: no blood.
+        const bool vaporised = wound.shooter == 1 && wound.fire_type == railgun::kFireType && holds_railgun(*world_, 1);
+        if (config_.blood_marks && world_->state.violence && !vaporised) {
             // Port addition: the minigun's bullets bleed more, the more of
             // them an NPC takes in a row.
             const bool by_minigun = wound.shooter != 0 && wound.fire_type == minigun::kFireType &&
@@ -1680,6 +1718,8 @@ void Game::update(std::uint32_t elapsed_us) {
         // The minigun's barrels stop for a menu or a window (their sounds
         // would loop on).
         if (modal() && kernel_ && world_->state.minigun != 0) stop_minigun(*kernel_, *world_);
+        world_->set_railgun(played.railgun);
+        if (modal() && kernel_) stop_railgun(*kernel_, *world_);
     }
     // The CHRISTMAS MODE option (GameConfig::christmas) silences the Christmas
     // music of 24 to 31 December too: the next track is the map's own. The
@@ -1727,6 +1767,9 @@ void Game::update(std::uint32_t elapsed_us) {
         laser_sight_.set_colour(laser_colour(config_.laser_colour));
         laser_sight_.update(laser, elapsed_us / 1e6);
     }
+    // Port addition: the rail gun's shots fade.
+    if (modal() || in_movie()) rail_beams_.clear();
+    else rail_beams_.advance(elapsed_us / 1e6);
     if (xan_movie_) {
         update_regret_movie(elapsed_us);
         mix_elapsed(elapsed_us);
@@ -2899,12 +2942,18 @@ void Game::show_weasel(int level) {
     hooks.random = [this](int n) {
         return static_cast<int>(random_range(world_->state.random_state, static_cast<std::uint16_t>(n)));
     };
-    // Port addition: the minigun and its belts (minigun.hpp).
-    if (played_config().minigun && minigun_art_.installed()) {
-        hooks.extra_items = [](int shop_level, int weapons_level) {
+    // Port addition: the minigun and its belts (minigun.hpp), the rail gun
+    // (railgun.hpp).
+    const bool miniguns = played_config().minigun && minigun_art_.installed();
+    const bool railguns = played_config().railgun && railgun_art_.installed();
+    if (miniguns || railguns) {
+        hooks.extra_items = [miniguns, railguns](int shop_level, int weapons_level) {
             std::vector<WeaselGump::Item> items;
-            for (const minigun::ShopItem& i : minigun::shop_items(shop_level, weapons_level))
-                items.push_back({i.shape, i.price});
+            if (miniguns)
+                for (const minigun::ShopItem& i : minigun::shop_items(shop_level, weapons_level))
+                    items.push_back({i.shape, i.price});
+            if (const int price = railguns ? railgun::price_at(shop_level) : -1; price >= 0)
+                items.push_back({railgun::kWeapon, static_cast<std::uint16_t>(price)});
             return items;
         };
     }
@@ -3377,12 +3426,13 @@ void Game::hold_minigun_pose(std::vector<DrawItem>& list) {
     player->bottom = player->top + frame.height;
 }
 
-// Port addition (the minigun): `image` (the carried gun) drawn at (x, y). On the Silencer's far side (`behind`), his body hides it,
-// except where the big gun's frame `shown`, drawn at (shown_x, shown_y),
-// showed (his hands, what it leaves out).
+// Port addition (the minigun, the rail gun): `image` (the carried gun) drawn
+// at (x, y). On the Silencer's far side (`behind`), his body hides it, except
+// where the big gun's frame `shown`, drawn at (shown_x, shown_y), showed (his
+// hands, what it leaves out).
 // @orig none: port addition (the minigun)
-void Game::draw_minigun_part(Surface8& surface, const DrawItem& player, const ShapeFrame& image, int x, int y,
-                             bool behind, const ShapeFrame* shown, int shown_x, int shown_y) {
+void Game::draw_carried_gun(Surface8& surface, const DrawItem& player, const ShapeFrame& image, int x, int y,
+                            bool behind, const ShapeFrame* shown, int shown_x, int shown_y) {
     const ShapeFrame* body = player.frame;
     for (int fy = 0; fy < image.height; ++fy) {
         const int sy = y - image.yoff + fy;
@@ -3419,27 +3469,37 @@ void Game::draw_player_weapon(Surface8& surface, const DrawItem& player) {
     const auto index = voxel_was_visible_  ? voxel_action_frame_
                        : minigun_pose_.action ? std::size_t{0}
                                               : std::size_t{record[npc::kAnimFrame]};
-    // Port addition: the minigun's carry -- one steady pose per facing
-    // (MinigunArt::carry_at, carry_frame), the same in every action and
-    // frame, turning with the heading (smooth under the voxel Silencer).
-    if (weapon->shape == minigun::kWeapon && minigun_art_.carry_ready()) {
+    // Port addition: the minigun's carry and the rail gun's -- one steady
+    // pose per facing (HeldGun::carry_at, carry_frame), the same in every
+    // action and frame, turning with the heading (smooth under the voxel
+    // Silencer).
+    const bool rail_gun = weapon->shape == railgun::kWeapon && railgun_art_.carry_ready();
+    if (rail_gun || (weapon->shape == minigun::kWeapon && minigun_art_.carry_ready())) {
         const float facing = voxel_was_visible_ ? std::fmod(player_heading_ + 16.0f, 16.0f)
                                                 : float(world_->npc_direction(1) & 15);
         // Kneeling (Actor::I_isKneeling), lower.
         const bool kneels = (record[npc::kFlags13] & 0x04) != 0;
-        const auto carry = minigun_art_.carry_at(facing, kneels);
+        const auto carry = rail_gun ? railgun_art_.carry_at(facing, kneels) : minigun_art_.carry_at(facing, kneels);
         // While the barrels turn, their turn (kept once they stand still) and,
-        // as each bullet goes out, the gun's kick.
+        // as each bullet goes out, the gun's kick. The rail gun's is its
+        // shot's, its glow its charge.
         minigun::Kick kick;
+        int rail_glow = 0;
+        if (const RailCharger* charger = rail_gun && kernel_ ? railgun_charger(*kernel_, *world_) : nullptr) {
+            kick.back = charger->kick();
+            rail_glow = static_cast<int>(std::lround(charger->charge() * railgun::kGlowLevels));
+        }
         if (kernel_ && world_->state.minigun != 0) {
             if (const auto* firer = dynamic_cast<const MinigunFirer*>(kernel_->get(world_->state.minigun))) {
                 minigun_roll_ = firer->roll_phase();
                 if (firer->kicking()) kick = minigun::kick(firer->shots());
             }
         }
-        const auto* frame = minigun_art_.carry_frame(
-            carry.yaw, kernel_ ? minigun::glow_level(minigun::heat_at(world_->state, kernel_->ticks())) : 0,
-            minigun_roll_);
+        const auto* frame =
+            rail_gun ? railgun_art_.carry_frame(carry.yaw, rail_glow)
+                     : minigun_art_.carry_frame(
+                           carry.yaw, kernel_ ? minigun::glow_level(minigun::heat_at(world_->state, kernel_->ticks())) : 0,
+                           minigun_roll_);
         if (!frame) return;
         // On the far side, hidden by his body, except where the big gun's
         // frame of the action showed (at its own place).
@@ -3461,7 +3521,7 @@ void Game::draw_player_weapon(Surface8& surface, const DrawItem& player) {
                       static_cast<int>(std::lround(-carry.ax * kick.back - carry.ay * kick.side));
         const int y = player.sy + carry.y +
                       static_cast<int>(std::lround(-carry.ay * kick.back + carry.ax * kick.side));
-        draw_minigun_part(surface, player, *frame, x, y, carry.behind, shown, shown_x, shown_y);
+        draw_carried_gun(surface, player, *frame, x, y, carry.behind, shown, shown_x, shown_y);
         gun_tip_ = drawn_gun_tip(*frame, x, y);
         return;
     }
@@ -3618,6 +3678,11 @@ bool Game::render_lit(const Surface8& screen, std::vector<std::uint32_t>& argb, 
         const std::vector<PointLight> sparks = christmas_rockets_.lights();
         extra.insert(extra.end(), sparks.begin(), sparks.end());
     }
+    // Port addition: the rail gun's shots and its charge.
+    if (rail_beams_.active()) {
+        const std::vector<PointLight> rails = rail_beams_.lights(1);
+        extra.insert(extra.end(), rails.begin(), rails.end());
+    }
     // Port addition: the Christmas trees light what is round them.
     if (christmas_on()) {
         const std::vector<PointLight> trees = christmas_trees_.lights(kernel_->ticks());
@@ -3675,6 +3740,7 @@ FrameOverlays Game::frame_overlays(const Surface8& screen, bool lit) const {
             }
         }
     }
+    if (rail_beams_.active()) o.rails = rail_beams_;
     const bool snow = christmas_on() && christmas_snow_.active();
     if (christmas_rockets_.active() || snow) {
         o.christmas = true;
@@ -3738,6 +3804,14 @@ bool FrameOverlays::draw_christmas(std::vector<std::uint32_t>& argb, bool ready)
         ChristmasSnow::draw(flakes, argb.data(), width, height, view_left, view_top, world_layer, final_layer);
     ChristmasRockets::draw(bursts, glitter, argb.data(), width, height, view_left, view_top, world_layer,
                            final_layer);
+    return true;
+}
+
+// @orig none: port addition (the rail gun)
+bool FrameOverlays::draw_rails(std::vector<std::uint32_t>& argb, bool ready) const {
+    if (!rails || !world_layer) return false;
+    if (!ready) to_argb(argb);
+    rails->draw(argb.data(), width, height, view_left, view_top, world_layer, final_layer);
     return true;
 }
 
@@ -3943,6 +4017,7 @@ void Game::render_view(Surface8& screen, RenderStats* stats, bool keep_view) {
         if (casings) casings_.draw(surface, d, damage_marks_);
     };
     draw_display_list(screen, list, &xform_, after);
+    rail_beams_.set_charge(rail_charge());
     if (snow && !keep_view) christmas_snow_.fall(list, screen);
     if (leaks) barrel_leaks_.draw_last(screen);  // the burning drops in flight, the pools' mirror
     // Port addition: what the lighting needs of the world just drawn; what
@@ -4006,8 +4081,9 @@ void Game::render_view(Surface8& screen, RenderStats* stats, bool keep_view) {
             frame->frames()[0].draw(screen, ((cx - cy) >> 1) - s.view_left, ((cx + cy) >> 2) - cz - s.view_top);
         }
     }
-    // Port addition: the picture the laser sight goes over.
-    if ((laser_only || christmas_rockets_.active() || (snow && christmas_snow_.active())) && !keep_view)
+    // Port addition: the picture the laser sight goes over, and the others of
+    // FrameOverlays.
+    if ((laser_only || rail_beams_.active() || christmas_rockets_.active() || (snow && christmas_snow_.active())) && !keep_view)
         laser_world_layer_ = screen.pixels;
     // The status bar is laid out for 640 pixels: centred at the bottom.
     draw_window(screen, ui_x_, screen.height - kScreenHeight,

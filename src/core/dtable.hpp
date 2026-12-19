@@ -76,9 +76,18 @@ constexpr int kMinigunAmmoType = 8;
 // frames the port adds to those shapes.
 void set_minigun_icons(std::uint16_t weapon_icon, std::uint16_t belt_icon);
 
+// Port addition (railgun.hpp): the RG-1 rail gun is weapon record 18, the
+// next empty one in both games. No ammunition; its shot takes more energy than a record
+// holds (a byte): energy_per_shot.
+constexpr int kRailgunRecord = 18;
+constexpr int kRailgunEnergy = 500;
+void set_railgun_icon(std::uint16_t weapon_icon);
+
 int weapon_index(std::uint16_t shape);               // DTABLE_1120_0145 (0 if none)
 const WeaponRecord& weapon(std::uint16_t shape);     // record of weapon_index()
 const WeaponRecord& weapon_at(int index);            // record `index` (record 0 outside)
+// Energy a shot takes (DTABLE_1130_01ad), kRailgunEnergy for the rail gun.
+int energy_per_shot(std::uint16_t shape);
 
 // The BA-40 (0x32E, record 1) needs no ammunition at difficulty 1 only:
 // wherever the original sets the difficulty it also writes the pistol's ammo

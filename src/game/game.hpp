@@ -50,6 +50,8 @@
 #include "engine/world/damage_marks.hpp"
 #include "engine/world/lighting.hpp"
 #include "engine/world/minigun.hpp"
+#include "engine/world/rail_beam.hpp"
+#include "engine/world/railgun.hpp"
 #include "engine/world/enemy_moves.hpp"
 #include "engine/world/render.hpp"
 #include "engine/world/world.hpp"
@@ -97,17 +99,21 @@ struct FrameOverlays {
     std::vector<ChristmasSnow::Shown> flakes;
     std::vector<ChristmasRockets::Burst> bursts;
     std::vector<ChristmasRockets::Glitter> glitter;
+    std::optional<RailBeams> rails;  // the rail gun's shots and charge
 
     // Keeps copies of the layers (the game draws its next frame in them).
     void own();
     // Game::render_laser's and render_christmas's work, from this.
     bool draw_laser(std::vector<std::uint32_t>& argb, bool lit) const;
     bool draw_christmas(std::vector<std::uint32_t>& argb, bool ready) const;
-    // Both, over `argb` (the lit picture when `lit`, else made from the
-    // final layer): whether `argb` is the picture to show.
+    // The rail gun's shots, once `argb` is `ready`.
+    bool draw_rails(std::vector<std::uint32_t>& argb, bool ready) const;
+    // All of them, over `argb` (the lit picture when `lit`, else made from
+    // the final layer): whether `argb` is the picture to show.
     bool draw(std::vector<std::uint32_t>& argb, bool lit) const {
-        const bool laser_drawn = draw_laser(argb, lit) || lit;
-        return draw_christmas(argb, laser_drawn) || laser_drawn;
+        bool ready = draw_laser(argb, lit) || lit;
+        ready = draw_rails(argb, ready) || ready;
+        return draw_christmas(argb, ready) || ready;
     }
 
 private:
@@ -207,6 +213,9 @@ public:
     }
 
     MinigunArt& minigun_art() { return minigun_art_; }
+    RailgunArt& railgun_art() { return railgun_art_; }
+    const RailBeams& rail_beams() const { return rail_beams_; }
+    const RailShot& last_rail_shot() const { return last_rail_shot_; }
     // Advances the clock by `elapsed_us` and runs one kernel slice. While the
     // menu is open, only the processes that run at any level do.
     void update(std::uint32_t elapsed_us);
@@ -558,11 +567,11 @@ private:
     void update_voxel_generation();
     std::function<VoxelGeneratorInput()> voxel_generator_input() const;
     void draw_player_weapon(Surface8& surface, const DrawItem& player);
-    // The carried minigun at (x, y); on the far side
+    // The carried minigun or rail gun at (x, y); on the far side
     // (`behind`), hidden by the Silencer's body except where the big gun's
     // frame `shown` (at shown_x, shown_y) showed.
-    void draw_minigun_part(Surface8& surface, const DrawItem& player, const ShapeFrame& image, int x, int y,
-                           bool behind, const ShapeFrame* shown, int shown_x, int shown_y);
+    void draw_carried_gun(Surface8& surface, const DrawItem& player, const ShapeFrame& image, int x, int y,
+                          bool behind, const ShapeFrame* shown, int shown_x, int shown_y);
     // The minigun's barrels turning without firing: the Silencer shown in his
     // combat stance (`action`, its first frame) rather than in the shot
     // action's recoil; action 0 when he is not.
@@ -573,6 +582,10 @@ private:
     };
     StillPose minigun_still_pose() const;
     void hold_minigun_pose(std::vector<DrawItem>& list);
+    // The player's rail gun fires (railgun.hpp), from the muzzle offset of
+    // his firing frame.
+    void rail_shot(ObjId npc, int a, int b, int z);
+    std::optional<RailBeams::Charge> rail_charge() const;
     void update_player_heading();
     std::optional<float> player_aim_heading() const;
     bool turn_player_freely(const GameKeyEvent& event);
@@ -620,6 +633,8 @@ private:
     GlassDebris glass_debris_;  // port addition (GameConfig::glass_debris)
     SceneryDebris scenery_debris_;  // port addition (GameConfig::scenery_debris)
     LaserSight laser_sight_;    // port addition (GameConfig::laser_sight)
+    RailBeams rail_beams_;      // port addition (the rail gun)
+    RailShot last_rail_shot_;
     ChristmasRockets christmas_rockets_;  // port addition (christmas_on)
     ChristmasTrees christmas_trees_;      // port addition (christmas_on)
     ChristmasSnow christmas_snow_;        // port addition (christmas_on)
@@ -627,7 +642,8 @@ private:
     std::uint32_t spotted_tick_ = 0;      // the kernel's tick of the last spot_on_screen
     std::uint32_t christmas_tick_ = 0;    // the kernel's tick christmas_rockets_ last advanced to
     // The view's picture before the status bar, windows and cursor, while the
-    // laser sight shows: the beam goes under them.
+    // laser sight shows: the beam goes under them. The fireworks, the snow and
+    // the rail gun's beams too.
     std::vector<std::uint8_t> laser_world_layer_;
     std::uint32_t fire_smoke_tick_ = 0;  // the fires' smoke is made up to this tick
     std::optional<GunTip> gun_tip_;      // port addition (smoke), gun_tip()
@@ -669,6 +685,9 @@ private:
     // at start-up, and sounds (minigun.hpp).
     MinigunArt minigun_art_;
     MinigunSounds minigun_sounds_;
+    // Port addition (GameConfig::railgun): the RG-1 rail gun's (railgun.hpp).
+    RailgunArt railgun_art_;
+    RailgunSounds railgun_sounds_;
     FlexArchive gumps_flex_;
     ShapeCache gumps_;
     FontSet fonts_;
