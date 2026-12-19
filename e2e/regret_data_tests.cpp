@@ -35,6 +35,7 @@
 #include "engine/world/activity.hpp"
 #include "engine/world/attack.hpp"
 #include "engine/world/collision.hpp"
+#include "engine/world/enemy_moves.hpp"
 #include "engine/world/hunt.hpp"
 #include "engine/world/inventory.hpp"
 #include "engine/world/item_selection.hpp"
@@ -477,7 +478,7 @@ void test_spider_mine(const std::filesystem::path& data) {
     const ObjId bomb = loaded.create(0x560, 0);
     loaded.pop_to_coords(p->x + kDirectionDx[place_dir] * 64, p->y + kDirectionDy[place_dir] * 64, p->z);
     loaded.npc_record(1)[npc::kDirection] = static_cast<std::uint8_t>(place_dir);
-    set_kneeling(loaded, 1, true);
+    set_kneeling(loaded, 1, 0x2E, true);
     const std::uint8_t bomb_args[] = {static_cast<std::uint8_t>(bomb), static_cast<std::uint8_t>(bomb >> 8)};
     CHECK(loaded.hooks().call_class_event("CRU_SPID", 0x20, bomb, bomb_args));
     const auto bomb_crawler = [&game]() -> World::Point {
@@ -2107,12 +2108,25 @@ void test_minigun(const std::filesystem::path& data) {
 // Port addition, the advanced AI (hunt.hpp) on No Regret's data: two armed
 // humans of the first map, set side by side out of the player's sight, hunt
 // him for 40 s. They see him, hide between their bursts, and one goes round
-// him; the original's do none of it. Then one that cannot see him turns to a
+// him; they step aside or kneel (enemy_moves.hpp); the original's do none of
+// it. Then one that cannot see him turns to a
 // decoy (a spider bomb, 0x584) it can shoot at, as the original's does.
 void test_advanced_ai(const std::filesystem::path& data) {
     for (const bool advanced : {false, true}) {
         Game game(data, saves_dir());
         game.config().advanced_ai = advanced;
+        // The six armed humans of the data have the moves; its robots do not.
+        for (const int shape : {0x4D1, 0x371, 0x1B4, 0x2DF, 0x308, 0x57A}) {
+            const auto s = static_cast<std::uint16_t>(shape);
+            CHECK(can_side_step(game.animations(), s) && can_kneel(game.animations(), s));
+            const AnimAction* kneel = game.animations().action(s, EnemyMoves::kKneel);
+            const AnimAction* stand = game.animations().action(s, 4);
+            if (!kneel || !stand) continue;
+            const auto& frames = game.shapes().get(s)->frames();
+            for (int d = 0; d < 16; ++d) CHECK(frames[kneel->frame(d, 0)->frame].yoff + 2 <= frames[stand->frame(d, 0)->frame].yoff);
+        }
+        for (const int shape : {0x319, 0x30C, 0x5E2, 0x338, 0x383, 0x385, 0x4E6, 0x5B1})
+            CHECK(!can_kneel(game.animations(), static_cast<std::uint16_t>(shape)));
         game.new_game(0);
         for (int i = 0; i < 300 && game.in_movie(); ++i) game.update(kFrameUs);
         for (int i = 0; i < 360; ++i) game.update(kFrameUs);
@@ -2155,27 +2169,33 @@ void test_advanced_ai(const std::filesystem::path& data) {
         };
         const std::size_t faults = game.machine().faults().size();
         const int shots = game.shots_fired();
-        int seen = 0, covers = 0, flanks = 0;
+        int seen = 0, covers = 0, flanks = 0, dodges = 0, moves = 0;
         for (int f = 0; f < 40 * 60; ++f) {
             if (auto r = w.npc_record(1); !r.empty()) r[0] = 0xFF, r[1] = 0;
             for (const ObjId id : pack)
                 if (auto r = w.npc_record(id); w.get(id) && !w.is_dead(id)) r[0] = 120, r[1] = 0;
             game.update(kFrameUs);
-            int c = 0, n = 0;
+            int c = 0, n = 0, m = 0;
             bool sees = false;
             for (const ObjId id : pack) {
                 if (!w.get(id) || w.is_dead(id)) continue;
                 sees = sees || sees_target(w, anims, id, 1);
-                if (const AttackProcess* a = attack_of(id)) c += a->hunting().covers, n += a->hunting().flanks;
+                moves += is_enemy_move(w.npc_word(id, npc::kLastAnim));
+                if (const AttackProcess* a = attack_of(id)) {
+                    c += a->hunting().covers, n += a->hunting().flanks;
+                    m += a->hunting().kneels + a->hunting().side_steps;
+                }
             }
             seen += sees;
             covers = std::max(covers, c);
             flanks = std::max(flanks, n);
+            dodges = std::max(dodges, m);
         }
-        std::printf("advanced AI %d: seen %d ticks of 2400, %d shots, %d covers, %d times round\n", advanced, seen,
-                    game.shots_fired() - shots, covers, flanks);
+        std::printf("advanced AI %d: seen %d ticks of 2400, %d shots, %d covers, %d times round, %d dodges (%d ticks)\n", advanced, seen,
+                    game.shots_fired() - shots, covers, flanks, dodges, moves);
         CHECK(seen > 600 && game.shots_fired() > shots);
         CHECK(advanced ? covers + flanks > 0 : covers + flanks == 0);
+        CHECK(advanced ? dodges > 0 && moves > 0 : dodges == 0 && moves == 0);
         CHECK(game.machine().faults().size() == faults);
 
         // The decoy: the player gone, high above the level, a spider bomb beside the hunter.

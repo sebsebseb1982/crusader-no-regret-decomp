@@ -339,6 +339,9 @@ Game::Game(const std::filesystem::path& data, const std::filesystem::path& saves
     set_regret_data(regret_);
     // The language whose data files were read (port addition).
     set_loaded_data_language(files_.language().empty() ? std::string() : config_.language);
+    // Port addition (advanced AI): whether the option is on or not, as it can
+    // change in play and a shape must not.
+    enemy_moves_.install(shapes_, anims_, palette_);
     // Port addition: the MG-6 minigun's shapes, icons and typeflags (before
     // the first world takes the typeflags).
     minigun_art_.install(shapes_, gumps_, typeflags_, palette_);
@@ -1314,7 +1317,7 @@ void Game::load_save_file(const std::filesystem::path& path) {
     if (!world_->remorse()) {
         world_->state.crusader_teleporting = false;
         world_->state.cru_stasis = false;
-        if (const auto r = world_->npc_record(1); !r.empty() && (r[npc::kFlags13] & 0x04)) set_kneeling(*world_, 1, true);
+        if (const auto r = world_->npc_record(1); !r.empty() && (r[npc::kFlags13] & 0x04)) set_kneeling(*world_, 1, world_->npc_word(1, npc::kLastAnim), true);
     }
     world_->state.status_bar_visible = true;
     apply_status_bar_mouse_range();
@@ -1345,8 +1348,35 @@ void Game::save_game(int slot) {
     flex.add(9, name);
     flex.add(90, bytes({world_->state.alert_active ? 1u : 0u}, 1));
     if (!regret_) flex.add(91, bytes({weasel_intro_played_ ? 1u : 0u}, 1));
-    const auto npc_table = world_->npc_table();
-    flex.add(0, world_->saved_item_table());
+    std::vector<Item> poses;
+    auto npc_table = world_->npc_table();
+    std::vector<std::uint8_t> saved_npcs(npc_table.begin(), npc_table.end());
+    const auto save_posed = [&](const Item& item, std::uint16_t action, const AnimFrame& frame) {
+        Item& posed = poses.emplace_back(item);
+        posed.frame = frame.frame;
+        posed.flags &= static_cast<std::uint16_t>(~kItemFlipped);
+        if (frame.mirrored) posed.flags |= kItemFlipped;
+        const auto r = std::span(saved_npcs).subspan(item.id * kNpcRecordSize, kNpcRecordSize);
+        r[npc::kLastAnim] = static_cast<std::uint8_t>(action);
+        r[npc::kLastAnim + 1] = static_cast<std::uint8_t>(action >> 8);
+        r[npc::kFrameHigh] = static_cast<std::uint8_t>(frame.frame >> 8);
+        r[npc::kAnimFrame] = 0;
+        npc_table = saved_npcs;
+    };
+    // Port addition: saves store one pose and no animation process. The enemies
+    // that side step or kneel (enemy_moves.hpp) are saved in their combat
+    // stance, standing.
+    for (ObjId id = 2; id < 256; ++id) {
+        const Item* item = world_->get(id);
+        if (!item || !is_enemy_move(world_->npc_word(id, npc::kLastAnim)) || world_->is_dead(id)) continue;
+        constexpr auto stand = static_cast<std::uint16_t>(ActorAction::kCombatStand);
+        const AnimAction* stance = anims_.action(item->shape, stand);
+        const AnimFrame* frame = stance ? stance->frame(world_->npc_direction(id), 0) : nullptr;
+        if (!frame) continue;
+        saved_npcs[id * kNpcRecordSize + npc::kFlags13] &= static_cast<std::uint8_t>(~0x04);
+        save_posed(*item, stand, *frame);
+    }
+    flex.add(0, world_->saved_item_table(poses));
     flex.add(1, world_->saved_item_lists());
     flex.add(10, npc_table);
     // Entry 20 (NPC_10f0_390d): the player block, with the state of

@@ -7,6 +7,7 @@
 #include "engine/world/aim_mode.hpp"
 #include "engine/world/attack.hpp"
 #include "engine/world/collision.hpp"
+#include "engine/world/enemy_moves.hpp"
 #include "engine/world/gravity.hpp"
 #include "engine/world/item_damage.hpp"
 #include "engine/world/item_selection.hpp"
@@ -962,11 +963,17 @@ bool kneeling_action(const World& world, std::uint16_t action) {
 // (Actor::I_isKneeling) and the footpad height of his shape, 6 kneeling and
 // 10 standing.
 // @orig 10F8:24B9 10F8:250B
-void set_kneeling(World& world, ObjId actor, bool kneel) {
-    if (actor != 1) return;
+void set_kneeling(World& world, ObjId actor, std::uint16_t action, bool kneel) {
     const Item* item = world.get(actor);
     auto record = world.npc_record(actor);
     if (!item || record.empty()) return;
+    if (actor != 1) {
+        // Port addition (enemy_moves.hpp): the same bit for an enemy, whose
+        // height is its own (World::footpad_z), not its shape's.
+        if (action == EnemyMoves::kKneelDown || action == EnemyMoves::kKneel) record[npc::kFlags13] |= 0x04;
+        else if (world.enemy_kneels(actor)) record[npc::kFlags13] &= static_cast<std::uint8_t>(~0x04);
+        return;
+    }
     world.set_footpad_z(item->shape, kneel ? 6 : 10);
     if (kneel) record[npc::kFlags13] |= 0x04;
     else record[npc::kFlags13] &= static_cast<std::uint8_t>(~0x04);
@@ -1009,7 +1016,7 @@ Pid do_anim(Kernel& kernel, World& world, const AnimDat& anims, ObjId actor, std
         if (action == 7 || action == 0xC) record[npc::kStance] |= 0x02;
         else if (action == 0xB || action == 0x10) record[npc::kStance] &= static_cast<std::uint8_t>(~0x02);
     }
-    set_kneeling(world, actor, kneeling_action(world, action));
+    set_kneeling(world, actor, action, kneeling_action(world, action));
     const Pid pid = kernel.add(std::make_unique<ActorAnimProcess>(world, anims, actor, action, dir, last));
     aim_after_do_anim(kernel, world, anims, actor, action, pid);
     return pid;
