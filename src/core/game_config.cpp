@@ -52,7 +52,7 @@ Entry entry_of(std::string_view line) {
 // recommended settings (set_fresh_install_defaults).
 constexpr std::string_view kEnhancementKeys[] = {
     "followplayer", "directionalmove", "viewzoom", "smoothscaling", "lighting", "volumetricsmoke", "flashlight",
-    "ceilinglights", "ambientlight", "nativeresolution", "autosave", "directionalaim", "drawonaim", "preciseaim",
+    "ceilinglights", "ambientlight", "nativeresolution", "autosave", "directionalaim", "drawonaim", "preciseaim", "advancedai",
     "togglerun", "impactmarks", "bloodmarks", "goremode", "casings", "barrelleaks", "debris", "glassdebris", "scenerydebris", "lasersight", "lasercolor", "remainsloot",
     "language", "vibration", "vibrationintensity", "lightingquality", "christmas",
     "voxelsilencer", "analoguemovement", "minigun", "framelimit"
@@ -157,6 +157,7 @@ GameConfig GameConfig::parse(std::string_view text) {
         else if (key == "directionalaim") c.directional_aim = value == "true";
         else if (key == "drawonaim") c.draw_on_aim = value != "false";
         else if (key == "preciseaim") c.precise_aim = value == "true";
+        else if (key == "advancedai") c.advanced_ai = value == "true";
         else if (key == "togglerun") c.toggle_run = value == "true";
         else if (key == "impactmarks") c.impact_marks = value == "true";
         else if (key == "bloodmarks") c.blood_marks = value == "true";
@@ -250,6 +251,7 @@ GameConfig GameConfig::without_enhancements() const {
     out.voxel_silencer = out.analogue_movement = false;
     out.follow_player = false;
     out.directional_move = out.directional_aim = out.draw_on_aim = out.precise_aim = false;
+    out.advanced_ai = false;
     out.toggle_run = false;
     out.native_resolution = false;
     out.view_zoom_pct = 0;
@@ -304,6 +306,8 @@ std::string GameConfig::text() const {
     else out.erase("drawonaim");
     if (precise_aim) out.set("preciseaim", "true");
     else out.erase("preciseaim");
+    if (advanced_ai) out.set("advancedai", "true");
+    else out.erase("advancedai");
     out.set("togglerun", toggle_run ? "true" : "false");
     out.set("impactmarks", impact_marks ? "true" : "false");
     out.set("bloodmarks", blood_marks ? "true" : "false");

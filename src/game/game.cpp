@@ -1643,6 +1643,7 @@ void Game::update(std::uint32_t elapsed_us) {
     if (world_) {
         world_->set_follow_player(played.follow_player);
         world_->set_precise_aim(played.precise_aim);
+        world_->set_advanced_ai(played.advanced_ai);
         world_->set_remains_loot(played.remains_loot);
         world_->set_minigun(played.minigun);
         // The minigun's barrels stop for a menu or a window (their sounds

@@ -35,6 +35,7 @@
 #include "engine/world/activity.hpp"
 #include "engine/world/attack.hpp"
 #include "engine/world/collision.hpp"
+#include "engine/world/hunt.hpp"
 #include "engine/world/inventory.hpp"
 #include "engine/world/item_selection.hpp"
 #include "engine/world/ceiling_lights.hpp"
@@ -2103,6 +2104,113 @@ void test_minigun(const std::filesystem::path& data) {
     CHECK(drawn == 16);
 }
 
+// Port addition, the advanced AI (hunt.hpp) on No Regret's data: two armed
+// humans of the first map, set side by side out of the player's sight, hunt
+// him for 40 s. They see him, hide between their bursts, and one goes round
+// him; the original's do none of it. Then one that cannot see him turns to a
+// decoy (a spider bomb, 0x584) it can shoot at, as the original's does.
+void test_advanced_ai(const std::filesystem::path& data) {
+    for (const bool advanced : {false, true}) {
+        Game game(data, saves_dir());
+        game.config().advanced_ai = advanced;
+        game.new_game(0);
+        for (int i = 0; i < 300 && game.in_movie(); ++i) game.update(kFrameUs);
+        for (int i = 0; i < 360; ++i) game.update(kFrameUs);
+        World& w = game.world();
+        const AnimDat& anims = game.animations();
+        std::vector<ObjId> pack;
+        for (ObjId id = 2; id < 0x100; ++id) {
+            const Item* i = w.get(id);
+            if (!i || w.is_dead(id)) continue;
+            if (pack.size() < 2 && w.active_weapon(id) != 0 && takes_full_bullet_damage(w, i->shape) &&
+                anims.action(i->shape, 0x24) && anims.action(i->shape, 0x24)->looping())
+                pack.push_back(id);
+            w.move_item(id, i->x, i->y, 0xFE);
+        }
+        CHECK(pack.size() == 2);
+        if (pack.size() < 2) return;
+        RouteSearch flood(w, anims, 1, 1, {}, -1, 700);
+        flood.advance(700);
+        const World::Point player = w.location(*w.get(1));
+        std::vector<World::Point> starts;
+        for (const auto& place : flood.places()) {
+            if (place.cost < 400 || starts.size() == 2) continue;
+            const ObjId id = pack[starts.size()];
+            if (!starts.empty()) {
+                const int away = std::max(std::abs(starts[0].x - place.at.x), std::abs(starts[0].y - place.at.y));
+                if (away < 72 || away > 200) continue;
+            }
+            w.move_item(id, place.at.x, place.at.y, place.at.z);
+            if (!sees_target(w, anims, id, 1)) starts.push_back(place.at);
+        }
+        CHECK(starts.size() == 2);
+        if (starts.size() < 2) return;
+        for (const ObjId id : pack) {
+            clear_in_combat(game.kernel(), w, anims, id);
+            set_activity(game.kernel(), w, anims, id, 1);
+            set_activity(game.kernel(), w, anims, id, 5);
+        }
+        const auto attack_of = [&](ObjId id) {
+            return dynamic_cast<AttackProcess*>(game.kernel().find_process(id, AttackProcess::kType));
+        };
+        const std::size_t faults = game.machine().faults().size();
+        const int shots = game.shots_fired();
+        int seen = 0, covers = 0, flanks = 0;
+        for (int f = 0; f < 40 * 60; ++f) {
+            if (auto r = w.npc_record(1); !r.empty()) r[0] = 0xFF, r[1] = 0;
+            for (const ObjId id : pack)
+                if (auto r = w.npc_record(id); w.get(id) && !w.is_dead(id)) r[0] = 120, r[1] = 0;
+            game.update(kFrameUs);
+            int c = 0, n = 0;
+            bool sees = false;
+            for (const ObjId id : pack) {
+                if (!w.get(id) || w.is_dead(id)) continue;
+                sees = sees || sees_target(w, anims, id, 1);
+                if (const AttackProcess* a = attack_of(id)) c += a->hunting().covers, n += a->hunting().flanks;
+            }
+            seen += sees;
+            covers = std::max(covers, c);
+            flanks = std::max(flanks, n);
+        }
+        std::printf("advanced AI %d: seen %d ticks of 2400, %d shots, %d covers, %d times round\n", advanced, seen,
+                    game.shots_fired() - shots, covers, flanks);
+        CHECK(seen > 600 && game.shots_fired() > shots);
+        CHECK(advanced ? covers + flanks > 0 : covers + flanks == 0);
+        CHECK(game.machine().faults().size() == faults);
+
+        // The decoy: the player gone, high above the level, a spider bomb beside the hunter.
+        const ObjId hunter = w.get(pack[0]) && !w.is_dead(pack[0]) ? pack[0] : pack[1];
+        for (const ObjId id : pack)
+            if (id != hunter && w.get(id)) w.move_item(id, w.get(id)->x, w.get(id)->y, 0xFE);
+        w.move_item(1, player.x, player.y, 252);
+        ObjId bomb = 0;
+        bool placed = false, hidden = true, drawn = false;
+        for (int f = 0; f < 15 * 60 && !drawn; ++f) {
+            // Where it can shoot at it, whichever way it went meanwhile.
+            if (f % 60 == 0) {
+                const Item* h = w.get(hunter);
+                if (!h || w.is_dead(hunter)) break;
+                placed = false;
+                if (const Item* b = w.get(bomb); !b || b->shape != 0x584) bomb = w.create(0x584, 0);  // it was shot
+                if (!w.get(bomb)) break;
+                h = w.get(hunter);
+                for (int dir = 0; dir < 16 && !placed; dir += 2) {
+                    w.move_item(bomb, h->x + kDirectionDx[dir] * 128, h->y + kDirectionDy[dir] * 128, h->z & 0xFF);
+                    const Item* b = w.get(bomb);
+                    const int d = closest_direction_in_range(h->x, h->y, b->x, b->y, 16, 0, 15);
+                    placed = fire_distance(w, anims, hunter, bomb, d) != 0;
+                }
+            }
+            game.update(kFrameUs);
+            hidden = hidden && !sees_target(w, anims, hunter, 1);
+            drawn = bomb != 0 && w.npc_word(hunter, npc::kTarget) == bomb;
+        }
+        std::printf("advanced AI %d: decoy placed %d, the player hidden %d, drawn to it %d\n", advanced, placed, hidden,
+                    drawn);
+        if (advanced) CHECK(drawn);
+    }
+}
+
 int main(int argc, char** argv) {
     set_languages_dir(CRUSADER_LANGUAGES_DIR);  // the French texts (languages/fr/port.txt)
     if (argc < 2 || !std::filesystem::exists(std::filesystem::path(argv[1]) / "STATIC")) {
@@ -2119,6 +2227,10 @@ int main(int argc, char** argv) {
     }
     if (argc > 2 && std::string(argv[2]) == "--christmas-trees") {
         test_christmas_trees(data);
+        return failures == 0 ? 0 : 1;
+    }
+    if (argc > 2 && std::string(argv[2]) == "--advanced-ai") {
+        test_advanced_ai(data);
         return failures == 0 ? 0 : 1;
     }
     if (argc > 2 && std::string(argv[2]) == "--wall-guns") {
@@ -2164,6 +2276,7 @@ int main(int argc, char** argv) {
         test_menu_voices(data);
         test_no_enhancements_voice_in_german(data);
         test_minigun(data);
+        test_advanced_ai(data);
     } catch (const std::exception& e) {
         std::fprintf(stderr, "FAIL: exception: %s\n", e.what());
         ++failures;

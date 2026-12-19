@@ -92,7 +92,7 @@ std::string quality_label(int quality) {
 constexpr Entry kEffectsEntries[] = {Entry::Impact,     Entry::Blood,      Entry::Casings,
                                      Entry::BarrelLeaks, Entry::Debris,    Entry::LaserSight,
                                      Entry::LaserColour, Entry::Back};
-constexpr Entry kGameEntries[] = {Entry::Autosave, Entry::Language, Entry::Updates,
+constexpr Entry kGameEntries[] = {Entry::Autosave, Entry::AdvancedAi, Entry::Language, Entry::Updates,
                                   Entry::News,     Entry::VoxelSilencer, Entry::Back};
 constexpr Entry kBonusEntries[] = {Entry::Minigun, Entry::RemainsLoot, Entry::Back};
 // From 24 to 31 December (EnhancementsScreen::set_christmas_option).
@@ -174,6 +174,7 @@ std::string EnhancementsScreen::option_name(Entry entry) {
     case Entry::LaserSight: return tr("LASER SIGHT");
     case Entry::LaserColour: return tr("LASER COLOUR");
     case Entry::Autosave: return tr("AUTOSAVE");
+    case Entry::AdvancedAi: return tr("ADVANCED AI");
     case Entry::Language: return tr("LANGUAGE");
     case Entry::Updates: return tr("UPDATES");
     case Entry::News: return tr("NEWS");
@@ -365,6 +366,9 @@ void EnhancementsScreen::draw(Surface8& screen) const {
         case Entry::Autosave:
             on = config_->autosave;
             break;
+        case Entry::AdvancedAi:
+            on = config_->advanced_ai;
+            break;
         case Entry::Language:
             value = selected_language().id.empty() ? tr("AUTO") : selected_language().name;
             break;
@@ -518,6 +522,7 @@ void EnhancementsScreen::activate(int row) {
     case Entry::LaserColour: config_->laser_colour = (config_->laser_colour + 1) % 3; break;
     case Entry::Autosave: config_->autosave = !config_->autosave; break;
     case Entry::RemainsLoot: config_->remains_loot = !config_->remains_loot; break;
+    case Entry::AdvancedAi: config_->advanced_ai = !config_->advanced_ai; break;
     case Entry::Language: {
         // The next language offered, back to the data's after the last.
         const auto choices = language_choices();
