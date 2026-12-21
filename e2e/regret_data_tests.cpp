@@ -2040,8 +2040,15 @@ void test_menu_texts_fit(const std::filesystem::path& data) {
         const int label_room = pad_value.x0 - pad_row.x0 - 8 - 4, value_room = pad_value.x1 - pad_value.x0 - 8 - 4;
         for (int r = 0; r < GamepadScreen::kActionRows; ++r)
             fits("controller action", GamepadScreen::kFont, tr(kPadActions[static_cast<std::size_t>(GamepadScreen::action_of(r))].label), label_room);
-        for (const char* label : {"AIM SPEED", "DEAD ZONE", "DEFAULTS", "BACK"})
+        for (const char* label : {"AIM SPEED", "DEAD ZONE"})
             fits("controller row", GamepadScreen::kFont, tr(label), label_room);
+        // The last line's three buttons, each text in its own.
+        const std::pair<int, const char*> pad_buttons[] = {
+            {GamepadScreen::kDefaultRow, "DEFAULTS"}, {GamepadScreen::kGravisRow, "GRAVIS GAMEPAD"}, {GamepadScreen::kBackRow, "BACK"}};
+        for (const auto& [row, label] : pad_buttons) {
+            const GamepadScreen::Rect button = pad.row_rect(row);
+            fits("controller button row", GamepadScreen::kFont, tr(label), button.x1 - button.x0 - 2 * 4);
+        }
         for (const char* label : kPadButtonLabels) fits("controller button", GamepadScreen::kFont, tr(label), value_room);
         for (const char* label : {"NONE", "PRESS A KEY..."}) fits("controller value", GamepadScreen::kFont, tr(label), value_room);
         // The hints under the rows (font 7), inside the frames.

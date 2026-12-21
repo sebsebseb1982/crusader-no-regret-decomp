@@ -760,6 +760,84 @@ void test_gamepad_held_roll_mode() {
     CHECK(!pad.take_roll_direction() && pad.move_stick(&angle));
 }
 
+// No Remorse issue #60: the Gravis GamePad layout of No Regret's joystick
+// driver. The d-pad is the arrows, A fires, B next weapon, X selects, Y holds
+// Ctrl, which the arrows pressed meanwhile carry (Ctrl + down kneels); the
+// triggers hold Alt and Shift, which that driver did not have.
+void test_gamepad_gravis() {
+    Gamepad pad;
+    PadSettings gravis;
+    gravis.buttons = PadSettings::gravis_buttons();
+    pad.set_settings(&gravis);
+    // Each action on one input at most, the four face buttons as the original's.
+    for (int action = kPadFire; action < kPadActionCount; ++action) {
+        int inputs = 0;
+        for (int b : gravis.buttons) inputs += b == action;
+        CHECK(inputs <= 1);
+    }
+    CHECK(gravis.buttons[kPadA] == kPadFire && gravis.buttons[kPadB] == kPadNextWeapon &&
+          gravis.buttons[kPadX] == kPadSelect && gravis.buttons[kPadY] == kPadCtrl);
+    for (int d = kPadDpadUp; d <= kPadDpadRight; ++d) CHECK(gravis.buttons[d] == kPadDefaultRole);
+    CHECK(gravis.button_of(kPadUseItem) >= 0 && gravis.button_of(kPadNextItem) >= 0 && gravis.button_of(kPadMedkit) >= 0 &&
+          gravis.button_of(kPadAlt) >= 0 && gravis.button_of(kPadShift) >= 0 && gravis.button_of(kPadMenu) == kPadStart);
+
+    // LT held, then the d-pad left: Alt alone, then the left arrow with Alt.
+    pad.feed(axis(SDL_CONTROLLER_AXIS_TRIGGERLEFT, 30000));
+    pad.feed(button(SDL_CONTROLLERBUTTONDOWN, SDL_CONTROLLER_BUTTON_DPAD_LEFT));
+    pad.feed(button(SDL_CONTROLLERBUTTONUP, SDL_CONTROLLER_BUTTON_DPAD_LEFT));
+    pad.feed(axis(SDL_CONTROLLER_AXIS_TRIGGERLEFT, 0));
+    auto keys = pad.take_keys();
+    CHECK(keys.size() == 4);
+    CHECK(keys[0].scancode == kScAlt && !keys[0].extended && keys[0].pressed && keys[0].alt());
+    CHECK(keys[1].scancode == 0x4B && keys[1].extended && keys[1].pressed && keys[1].alt());
+    CHECK(keys[2].scancode == 0x4B && !keys[2].pressed);
+    CHECK(keys[3].scancode == kScAlt && !keys[3].pressed && !keys[3].alt());
+
+    // Y held with the d-pad down: Ctrl + down, the kneel.
+    pad.feed(button(SDL_CONTROLLERBUTTONDOWN, SDL_CONTROLLER_BUTTON_Y));
+    pad.feed(button(SDL_CONTROLLERBUTTONDOWN, SDL_CONTROLLER_BUTTON_DPAD_DOWN));
+    keys = pad.take_keys();
+    CHECK(keys.size() == 2 && keys[0].scancode == kScCtrl && keys[0].ctrl() && keys[1].scancode == 0x50 &&
+          keys[1].extended && keys[1].ctrl() && !keys[1].alt());
+    pad.feed(button(SDL_CONTROLLERBUTTONUP, SDL_CONTROLLER_BUTTON_DPAD_DOWN));
+    pad.feed(button(SDL_CONTROLLERBUTTONUP, SDL_CONTROLLER_BUTTON_Y));
+    keys = pad.take_keys();
+    CHECK(keys.size() == 2 && keys[1].scancode == kScCtrl && !keys[1].pressed && !keys[1].ctrl());
+
+    // RT held with the d-pad up: Shift + up, the run. A fires, B is W.
+    pad.feed(axis(SDL_CONTROLLER_AXIS_TRIGGERRIGHT, 30000));
+    pad.feed(button(SDL_CONTROLLERBUTTONDOWN, SDL_CONTROLLER_BUTTON_DPAD_UP));
+    pad.feed(button(SDL_CONTROLLERBUTTONDOWN, SDL_CONTROLLER_BUTTON_A));
+    pad.feed(button(SDL_CONTROLLERBUTTONDOWN, SDL_CONTROLLER_BUTTON_B));
+    keys = pad.take_keys();
+    CHECK(keys.size() == 4 && keys[0].scancode == kScShift && keys[1].scancode == 0x48 && keys[1].shift() &&
+          keys[2].scancode == 0x39 && keys[2].ascii == ' ' && keys[3].ascii == 'w');
+    pad.feed(button(SDL_CONTROLLERBUTTONUP, SDL_CONTROLLER_BUTTON_B));
+    pad.feed(button(SDL_CONTROLLERBUTTONUP, SDL_CONTROLLER_BUTTON_A));
+    pad.feed(button(SDL_CONTROLLERBUTTONUP, SDL_CONTROLLER_BUTTON_DPAD_UP));
+    pad.feed(axis(SDL_CONTROLLER_AXIS_TRIGGERRIGHT, 0));
+    keys = pad.take_keys();
+    CHECK(keys.size() == 4 && keys[3].scancode == kScShift && !keys[3].pressed);
+
+    // Two inputs holding Alt (LT and the left stick's step left, Alt + left):
+    // Alt goes down once and up with the last of them, so the d-pad pressed
+    // after the stick's release still steps aside.
+    pad.feed(axis(SDL_CONTROLLER_AXIS_TRIGGERLEFT, 30000));
+    pad.feed(axis(SDL_CONTROLLER_AXIS_LEFTX, -30000));
+    pad.feed(axis(SDL_CONTROLLER_AXIS_LEFTX, 0));
+    pad.feed(button(SDL_CONTROLLERBUTTONDOWN, SDL_CONTROLLER_BUTTON_DPAD_RIGHT));
+    keys = pad.take_keys();
+    CHECK(keys.size() == 4);
+    CHECK(keys[0].scancode == kScAlt && keys[0].pressed);
+    CHECK(keys[1].scancode == 0x4B && keys[1].pressed && keys[1].alt());
+    CHECK(keys[2].scancode == 0x4B && !keys[2].pressed && keys[2].alt());
+    CHECK(keys[3].scancode == 0x4D && keys[3].pressed && keys[3].alt());
+    pad.feed(button(SDL_CONTROLLERBUTTONUP, SDL_CONTROLLER_BUTTON_DPAD_RIGHT));
+    pad.feed(axis(SDL_CONTROLLER_AXIS_TRIGGERLEFT, 0));
+    keys = pad.take_keys();
+    CHECK(keys.size() == 2 && keys[1].scancode == kScAlt && !keys[1].pressed && !keys[1].alt());
+}
+
 // Issue #14: Shift + keypad with Num Lock on. The Raw Input reports Windows
 // gave for left Shift, keypad 8, keypad 6 down and up, 8 up, Shift up (traced
 // with SendInput): the fake Shift reports carry the keypad key's scancode,
@@ -948,6 +1026,7 @@ int main() {
     test_gamepad_directional_turn_back();
     test_gamepad_free_movement_turn_back();
     test_gamepad_held_roll_mode();
+    test_gamepad_gravis();
     test_gamepad_mapping_fixes();
     test_key_remap();
     std::printf(failures ? "%d failure(s)\n" : "all input checks passed\n", failures);

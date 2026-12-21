@@ -33,6 +33,9 @@ enum PadActionId : int {
     kPadFlashlight,
     // B, the detpacs set off (No Remorse issue #44).
     kPadDetonate,
+    // Ctrl and Alt alone, held like SHIFT: with the d-pad's arrows they make
+    // the original's moves, as a Gravis GamePad's button did (No Remorse issue #60).
+    kPadCtrl, kPadAlt,
     kPadActionCount,
 };
 
@@ -64,6 +67,8 @@ constexpr std::array<PadAction, kPadActionCount> kPadActions = {{
     {"TURN RIGHT", 0x4D, true, 0},
     {"FLASHLIGHT", 0x26, false, 'l'},
     {"DETONATE BOMB", 0x30, false, 'b'},
+    {"CTRL", kScCtrl, false, 0},
+    {"ALT", kScAlt, false, 0},
 }};
 
 // The inputs of the controller, in the order of PadSettings::buttons: the
@@ -130,6 +135,34 @@ struct PadSettings {
         b[kPadDpadDown] = kPadMedkit;
         b[kPadDpadLeft] = kPadPrevItem;
         b[kPadDpadRight] = kPadNextItem;
+        return b;
+    }
+    // The preset "GRAVIS GAMEPAD" (No Remorse issue #60): No Regret's own
+    // driver for that pad (13A8:0168, its table DS:6986, the button1= ...
+    // lines of CRUSADER.CFG) moved with the d-pad's arrows and gave its four
+    // buttons, in the order of their bits: fire (Space), next weapon (W),
+    // select (S) and Ctrl held (with the arrows: roll, kneel). Here they are
+    // A, B, X, Y, in SDL's order. Two buttons together sent O (1+2), M (1 and
+    // the third), U (2 and the fourth) and E, the energy cube (the last two);
+    // next item and use item go on the shoulders, the medkit on Select. That
+    // driver had no Alt nor Shift: ALT and SHIFT go on the triggers, so that
+    // the d-pad steps aside and runs too. The sticks keep their defaults for
+    // a controller that has them.
+// @orig none: port-only gamepad settings (the layout of 13A8:0168's Gravis table)
+    static constexpr std::array<int, kPadButtonCount> gravis_buttons() {
+        std::array<int, kPadButtonCount> b = default_buttons();
+        b[kPadA] = kPadFire;
+        b[kPadB] = kPadNextWeapon;
+        b[kPadX] = kPadSelect;
+        b[kPadY] = kPadCtrl;
+        b[kPadLeftBumper] = kPadNextItem;
+        b[kPadRightBumper] = kPadUseItem;
+        b[kPadLeftTrigger] = kPadAlt;
+        b[kPadRightTrigger] = kPadShift;
+        b[kPadLeftStick] = kPadDetonate;
+        b[kPadRightStick] = kPadFlashlight;
+        b[kPadBack] = kPadMedkit;
+        for (int d = kPadDpadUp; d <= kPadDpadRight; ++d) b[d] = kPadDefaultRole;
         return b;
     }
     // The action (PadActionId) of each input, or kPadDefaultRole.
