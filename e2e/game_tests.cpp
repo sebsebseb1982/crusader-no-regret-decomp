@@ -30,6 +30,7 @@
 #include "engine/world/gravity.hpp"
 #include "engine/world/inventory.hpp"
 #include "engine/world/item_selection.hpp"
+#include "engine/world/laser_sight.hpp"
 #include "engine/world/minigun.hpp"
 #include "engine/world/moving_fire.hpp"
 #include "engine/world/rail_beam.hpp"
@@ -5169,9 +5170,11 @@ void test_aim_stick_draws(const std::filesystem::path& data) {
     CHECK((w.npc_direction(1) & 0xF) == dir_before);
 
     // A side step (the strafe sideways, 0x1C) leaves the aiming mode until it
-    // ends, but the crosshair stays shown, still ahead of him, at every frame.
+    // ends, but the crosshair stays shown, still ahead of him, at every frame,
+    // and so does the laser sight's beam (issue #61: it went out, and the
+    // crosshair it hides came back for the whole step).
     const std::int32_t x1 = w.get(1)->x, y1 = w.get(1)->y;
-    int frames = 0, hidden = 0, off = 0;
+    int frames = 0, hidden = 0, off = 0, no_beam = 0;
     bool left_mode = false;
     for (int step = 0; step < 3; ++step) {
         do_anim(game.kernel(), w, game.animations(), 1, 0x1C, kDirCurrent);
@@ -5184,6 +5187,7 @@ void test_aim_stick_draws(const std::filesystem::path& data) {
                 ++hidden;
                 continue;
             }
+            if (!laser_aim(w, game.animations())) ++no_beam;
             // Placed before the frame's slice moves him: on time, or one
             // frame behind, by the step he just took (up to 20 units a
             // side in this side step's frames).
@@ -5195,10 +5199,11 @@ void test_aim_stick_draws(const std::filesystem::path& data) {
             if (!on_time && !behind) ++off;
         }
     }
-    std::printf("aim stick side steps: moved (%d, %d), %d frames, crosshair hidden %d, off %d, mode left %d\n",
-                w.get(1)->x - x1, w.get(1)->y - y1, frames, hidden, off, left_mode);
+    std::printf("aim stick side steps: moved (%d, %d), %d frames, crosshair hidden %d, off %d, no beam %d, mode left "
+                "%d\n",
+                w.get(1)->x - x1, w.get(1)->y - y1, frames, hidden, off, no_beam, left_mode);
     CHECK(w.get(1)->x != x1 || w.get(1)->y != y1);
-    CHECK(left_mode && hidden == 0 && off == 0);
+    CHECK(left_mode && hidden == 0 && off == 0 && no_beam == 0);
     // Released, the stick leaves no crosshair out of the mode.
     do_anim(game.kernel(), w, game.animations(), 1, 0x1C, kDirCurrent);
     game.update(kFrameUs);
