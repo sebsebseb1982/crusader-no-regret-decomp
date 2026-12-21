@@ -2,6 +2,20 @@
   "format": 1,
   "news": [
     {
+      "date": "2026-12-21",
+      "min_version": "1.78.0",
+      "title": {
+        "en": "The Gravis GamePad layout",
+        "fr": "La disposition Gravis GamePad",
+        "de": "Die Gravis-GamePad-Belegung"
+      },
+      "body": {
+        "en": "The original game knew the Gravis GamePad: the d-pad walked, one button fired, one took the next weapon, one selected and the last was held like Ctrl, to roll or kneel with the d-pad. The controller screen now has CTRL and ALT actions, and a GRAVIS GAMEPAD button on its last line that sets this layout: fire on A, next weapon on B, select on X, Ctrl on Y, the d-pad as the arrows, next item and use item on the shoulders, the medkit on Select. Alt and Shift, which that pad lacked, go on the triggers, so the d-pad also steps aside and runs. For Shift to run only while held, keep TOGGLE RUN off.",
+        "fr": "Le jeu original connaissait le Gravis GamePad : la croix faisait marcher, un bouton tirait, un autre prenait l'arme suivante, un autre sélectionnait et le dernier se tenait comme Ctrl, pour rouler ou s'accroupir avec la croix. L'écran MANETTE a maintenant des actions CTRL et ALT, et sur sa dernière ligne un bouton GRAVIS GAMEPAD qui met cette disposition : le tir sur A, l'arme suivante sur B, la sélection sur X, Ctrl sur Y, la croix pour les flèches, objet suivant et utiliser l'objet sur les boutons de tranche, la trousse sur Select. Alt et Maj, qui manquaient à cette manette, vont sur les gâchettes : la croix fait aussi des pas de côté et court. Pour que Maj ne fasse courir que tant qu'on le tient, laissez COURSE CONTINUE désactivée.",
+        "de": "Das Originalspiel kannte das Gravis GamePad: Das Steuerkreuz ließ gehen, eine Taste feuerte, eine nahm die nächste Waffe, eine wählte aus und die letzte wurde wie Strg gehalten, um mit dem Kreuz zu rollen oder zu knien. Der Controller-Bildschirm hat jetzt die Aktionen STRG und ALT und in seiner letzten Zeile eine Taste GRAVIS GAMEPAD, die diese Belegung setzt: Feuern auf A, nächste Waffe auf B, Auswahl auf X, Strg auf Y, das Kreuz als Pfeiltasten, nächster Gegenstand und Gegenstand benutzen auf den Schultertasten, das Medikit auf Select. Alt und Umschalt, die diesem Pad fehlten, liegen auf den Triggern, so tritt das Kreuz auch seitwärts und rennt. Damit Umschalt nur beim Halten rennen lässt, lasst DAUERLAUF aus."
+      }
+    },
+    {
       "date": "2026-12-19",
       "min_version": "1.77.0",
       "title": {
