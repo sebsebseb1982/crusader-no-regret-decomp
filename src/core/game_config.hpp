@@ -101,6 +101,10 @@ public:
     // while he walks or steps aside, not running, instead of only standing
     // or kneeling still (engine/world/moving_fire.hpp).
     bool fire_on_move = false;
+    // Port addition, written only when set: "instantquicksave", the quick save
+    // (F5) and the quick loads (F4, F6) act at once, without the question
+    // before nor the notice after.
+    bool instant_quick_save = false;
     // Port addition, written when switched off: "nativeresolution", the view
     // takes the whole screen (more scenery around the camera) instead of the
     // original 640 x 480.
