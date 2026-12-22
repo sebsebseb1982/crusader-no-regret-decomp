@@ -9,11 +9,13 @@
 #include "core/language.hpp"
 #include "core/movie_subtitles.hpp"
 #include "core/png_writer.hpp"
+#include "engine/ui/shape_dialog.hpp"
 #include "engine/usecode/intrinsic_numbering.hpp"
 #include "engine/usecode/usecode_file.hpp"
 #include "game/game.hpp"
 
 #include <cstdio>
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <map>
@@ -136,6 +138,38 @@ void test_new_game(const std::filesystem::path& data) {
     CHECK(!unknown_unbound);
 }
 
+// No Remorse issue #66: F6's question, "load autosave", in No Regret's window:
+// the picture's words painted out, the port's in their place, within the
+// screen. SHOTS=<folder>: a picture of each language.
+void test_autosave_question(const std::filesystem::path& data) {
+    Game game(data, saves_dir());
+    for (const char* language : {"en", "fr", "de"}) {
+        select_language(language);
+        ShapeDialog question = ShapeDialog::question(game.gumps(), ShapeDialog::kQuickLoadQuestion);
+        question.set_caption(game.fonts(), tr("LOAD AUTOSAVE?"));
+        CHECK(!question.caption().empty() && static_cast<int>(question.caption().size()) <= ShapeDialog::caption_lines());
+        for (const std::string& line : question.caption())
+            CHECK(TextWriter(game.fonts(), ShapeDialog::kCaptionFont).measure(line).width <= ShapeDialog::caption_width());
+        Surface8 screen(Game::kScreenWidth, Game::kScreenHeight);
+        question.draw(screen);
+        if (const char* shots = std::getenv("SHOTS")) {
+            write_png(std::filesystem::path(shots) / ("regret-de-" + std::string(language) + ".png"), screen,
+                      Palette::load(data / "STATIC/GAMEPAL.PAL"));
+        }
+        const ShapeButton::Rect r = question.rect();
+        int white = 0, other = 0;
+        for (int y = r.y0 + 29; y < r.y0 + 76; ++y) {
+            for (int x = r.x0 + 27; x < r.x0 + 144; ++x) {
+                const int colour = screen.row(y)[x];
+                if (colour == 16) ++white;
+                else if (colour != 228 && colour != 240 && (colour < 242 || colour > 246)) ++other;
+            }
+        }
+        CHECK(white > 300 && other == 0);
+    }
+    select_language("");
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -153,6 +187,7 @@ int main(int argc, char** argv) {
         test_numbering(data);
         test_subtitles(data);
         test_new_game(data);
+        test_autosave_question(data);
     } catch (const std::exception& e) {
         std::fprintf(stderr, "FAIL: exception: %s\n", e.what());
         ++failures;

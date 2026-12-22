@@ -1967,6 +1967,38 @@ void test_online_texts_fit(const std::filesystem::path& data) {
     select_language("");
 }
 
+// No Remorse issue #66: F6's question, "load autosave", in No Regret's window:
+// the picture's words painted out, the port's in their place, within the
+// screen. SHOTS=<folder>: a picture of each language.
+void test_autosave_question(const std::filesystem::path& data) {
+    Game game(data, saves_dir());
+    for (const char* language : {"en", "fr", "de"}) {
+        select_language(language);
+        ShapeDialog question = ShapeDialog::question(game.gumps(), ShapeDialog::kQuickLoadQuestion);
+        question.set_caption(game.fonts(), tr("LOAD AUTOSAVE?"));
+        CHECK(!question.caption().empty() && static_cast<int>(question.caption().size()) <= ShapeDialog::caption_lines());
+        for (const std::string& line : question.caption())
+            CHECK(TextWriter(game.fonts(), ShapeDialog::kCaptionFont).measure(line).width <= ShapeDialog::caption_width());
+        Surface8 screen(Game::kScreenWidth, Game::kScreenHeight);
+        question.draw(screen);
+        if (const char* shots = std::getenv("SHOTS")) {
+            write_png(std::filesystem::path(shots) / ("regret-" + std::string(language) + ".png"), screen,
+                      Palette::load(data / "STATIC/GAMEPAL.PAL"));
+        }
+        const ShapeButton::Rect r = question.rect();
+        int white = 0, other = 0;
+        for (int y = r.y0 + 29; y < r.y0 + 76; ++y) {
+            for (int x = r.x0 + 27; x < r.x0 + 144; ++x) {
+                const int colour = screen.row(y)[x];
+                if (colour == 16) ++white;
+                else if (colour != 228 && colour != 240 && (colour < 242 || colour > 246)) ++other;
+            }
+        }
+        CHECK(white > 300 && other == 0);
+    }
+    select_language("");
+}
+
 // Port addition: in every language, the texts of the port's menus fit where
 // they are drawn: the enhancements window (every page, every value an option
 // can show, the notes under it), the controller screen, the hints of the
@@ -2446,6 +2478,10 @@ int main(int argc, char** argv) {
         test_advanced_ai_alert(data);
         return failures == 0 ? 0 : 1;
     }
+    if (argc > 2 && std::string(argv[2]) == "--autosave-question") {
+        test_autosave_question(data);
+        return failures == 0 ? 0 : 1;
+    }
     if (argc > 2 && std::string(argv[2]) == "--railgun") {
         test_railgun(data);
         return failures == 0 ? 0 : 1;
@@ -2458,6 +2494,7 @@ int main(int argc, char** argv) {
         test_detection(data);
         test_online_texts_fit(data);
         test_menu_texts_fit(data);
+        test_autosave_question(data);
         test_shapes(data);
         test_tables(data);
         test_new_game(data);

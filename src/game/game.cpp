@@ -2813,7 +2813,8 @@ bool Game::function_key(std::uint16_t code) {
         return true;
     case gump_key::kF6:
         // Port addition: load the autosave (slot 12, SAVEGAME.12), as F4 loads
-        // the quick save.
+        // the quick save. The question names it: the shape's words are "quick
+        // load?" (No Remorse issue #66).
         if (s.cru_stasis || s.controlled_npc != 1) return false;
         if (!std::filesystem::exists(save_dir_ / ("SAVEGAME." + std::to_string(kAutoSave)))) return false;
         if (instant) {
@@ -2824,7 +2825,7 @@ bool Game::function_key(std::uint16_t code) {
             if (audio_) audio_->stop_all();
             pending_load_ = kAutoSave;
             pending_notice_ = ShapeDialog::kQuickLoadNotice;
-        });
+        }, tr("LOAD AUTOSAVE?"));
         return true;
     case gump_key::kF5:
         // Quick save? Yes: slot 12 (DS:0C94 = 12) under the name it has,
@@ -2907,10 +2908,12 @@ void Game::load_at_once(int slot) {
 }
 
 // @orig 13D8:0000
-void Game::ask(std::uint16_t shape, int sfx, std::function<void()> yes) {
+void Game::ask(std::uint16_t shape, int sfx, std::function<void()> yes, const std::string& caption) {
     enter_menu_mode();
     if (audio_) audio_->play_sfx(sfx);
-    open_screen(std::make_unique<ShapeDialog>(ShapeDialog::question(gumps_, shape)),
+    auto question = std::make_unique<ShapeDialog>(ShapeDialog::question(gumps_, shape));
+    if (!caption.empty()) question->set_caption(fonts_, caption);
+    open_screen(std::move(question),
                 [this, yes = std::move(yes)](const ModalGump& screen) {
                     if (screen.result()) yes();
                     else leave_menu_mode();
