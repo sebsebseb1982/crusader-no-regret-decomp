@@ -55,6 +55,10 @@ Versions gérées : anglaise 1.06 et allemande 1.07. Le jeu écrit ses sauvegard
 
 Les sources du port sont dans `tools/portmaster/port/` (`port.json`, `README.md`, `gameinfo.xml`, lanceur, `cover.png`, `screenshot.png`).
 
+### Mise à jour par Wi-Fi
+
+Le jeu peut aussi se mettre à jour lui-même par Wi-Fi : répondre OUI à sa question sur les mises à jour en ligne, puis choisir METTRE A JOUR VERS x.y.z dans le menu principal. Il ne touche jamais à `data/` et ne remplace pas le lanceur `Crusader No Regret.sh`. Si aucune mise à jour n'apparaît, `log.txt` dit pourquoi.
+
 ### Artwork
 
 - `screenshot.png` : capture 640×480 en jeu à l'échelle native (ce qu'affiche la console).
