@@ -55,7 +55,7 @@ constexpr std::string_view kEnhancementKeys[] = {
     "ceilinglights", "ambientlight", "nativeresolution", "autosave", "instantquicksave", "directionalaim", "drawonaim", "preciseaim", "advancedai", "fireonmove",
     "togglerun", "impactmarks", "bloodmarks", "goremode", "casings", "barrelleaks", "debris", "glassdebris", "scenerydebris", "lasersight", "lasercolor", "remainsloot",
     "language", "vibration", "vibrationintensity", "lightingquality", "christmas",
-    "voxelsilencer", "analoguemovement", "minigun", "railgun", "framelimit"
+    "voxelsilencer", "analoguemovement", "minigun", "railgun", "framelimit", "keycarddisplay"
 };
 
 // "lightingquality": low, medium, high (GameConfig::lighting_quality).
@@ -159,6 +159,7 @@ GameConfig GameConfig::parse(std::string_view text) {
         else if (key == "preciseaim") c.precise_aim = value == "true";
         else if (key == "advancedai") c.advanced_ai = value == "true";
         else if (key == "fireonmove") c.fire_on_move = value == "true";
+        else if (key == "keycarddisplay") c.keycard_display = value == "true";
         else if (key == "instantquicksave") c.instant_quick_save = value == "true";
         else if (key == "togglerun") c.toggle_run = value == "true";
         else if (key == "impactmarks") c.impact_marks = value == "true";
@@ -256,6 +257,7 @@ GameConfig GameConfig::without_enhancements() const {
     out.directional_move = out.directional_aim = out.draw_on_aim = out.precise_aim = false;
     out.instant_quick_save = false;
     out.advanced_ai = out.fire_on_move = false;
+    out.keycard_display = false;
     out.toggle_run = false;
     out.native_resolution = false;
     out.view_zoom_pct = 0;
@@ -314,6 +316,8 @@ std::string GameConfig::text() const {
     else out.erase("advancedai");
     if (fire_on_move) out.set("fireonmove", "true");
     else out.erase("fireonmove");
+    if (keycard_display) out.set("keycarddisplay", "true");
+    else out.erase("keycarddisplay");
     if (instant_quick_save) out.set("instantquicksave", "true");
     else out.erase("instantquicksave");
     out.set("togglerun", toggle_run ? "true" : "false");

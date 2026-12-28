@@ -1380,6 +1380,50 @@ void test_scenery_debris(const std::filesystem::path& data) {
     }
 }
 
+// Port addition (GameConfig::keycard_display): with No Regret's own status bar
+// and icons, the keycards owned show right of the bar on a wide screen, above
+// the inventory box on a 640 x 480 one; the colours of cards known by their
+// numbers only come from the map. CRUSADER_TEST_SHOTS keeps the pictures.
+void test_keycard_display(const std::filesystem::path& data) {
+    const char* shots = std::getenv("CRUSADER_TEST_SHOTS");
+    Game game(data, saves_dir());
+    game.config().lighting = false;
+    game.set_start(1, 0x1E);
+    game.new_game(0);
+    for (int f = 0; f < 240; ++f) game.update(kFrameUs);  // the palette faded in
+    World& w = game.world();
+    w.state.keycards = 0;
+    w.state.keycard_frames.fill(0);
+    std::array<int, 32> laid{};  // the first card of each number in the map, plus one
+    const auto fixed = FlexArchive::open(data / "STATIC" / "FIXED.DAT");
+    for (const FixedRecord& r : read_fixed_map(fixed, static_cast<std::size_t>(w.current_map()))) {
+        const int card = r.quality & 0xFF;
+        if (r.shape != 0x111 || card >= 32) continue;
+        w.state.keycards |= std::uint32_t{1} << card;
+        if (!laid[static_cast<std::size_t>(card)]) laid[static_cast<std::size_t>(card)] = r.frame + 1;
+    }
+    CHECK(w.state.keycards != 0);
+    w.state.status_bar_visible = true;
+    for (const int width : {640, 854, 1280}) {
+        const int height = width == 1280 ? 720 : 480;
+        Surface8 without(width, height), with(width, height);
+        game.config().keycard_display = false;
+        game.render(without);
+        game.config().keycard_display = true;
+        game.render(with);
+        const auto box = game.status_bar().draw_keycards(without, w);
+        CHECK(box.x1 > box.x0 && box.x0 >= 0 && box.x1 < width && box.y1 < height);
+        CHECK((box.x0 > (width - Game::kScreenWidth) / 2 + game.status_bar().box(4).x1) == (width > 640));
+        // The box is all that the option changes.
+        CHECK(with.pixels == without.pixels);
+        if (shots) {
+            write_png(std::filesystem::path(shots) / ("regret-keycards-" + std::to_string(width) + ".png"), with,
+                      game.palette());
+        }
+    }
+    for (std::size_t card = 0; card < laid.size(); ++card) CHECK(w.state.keycard_frames[card] == laid[card]);
+}
+
 // The Christmas mode (christmas_trees.hpp): on No Regret's maps too, little
 // trees stand on the desks and tables (the same shapes as No Remorse's),
 // one in two, on the top, and show there. Maps 1 and 2, the camera on the
@@ -2469,6 +2513,10 @@ int main(int argc, char** argv) {
         test_spider_mine(data);
         return failures == 0 ? 0 : 1;
     }
+    if (argc > 2 && std::string(argv[2]) == "--keycard-display") {
+        test_keycard_display(data);
+        return failures == 0 ? 0 : 1;
+    }
     if (argc > 2 && std::string(argv[2]) == "--christmas-trees") {
         test_christmas_trees(data);
         return failures == 0 ? 0 : 1;
@@ -2518,6 +2566,7 @@ int main(int argc, char** argv) {
         test_editor_level_shows(data);
         test_editor_switch_wall(data);
         test_christmas_trees(data);
+        test_keycard_display(data);
         test_regret_machines_smoulder(data);
         test_pierced_pipes_leak(data);
         test_valve_steam_not_doubled(data);

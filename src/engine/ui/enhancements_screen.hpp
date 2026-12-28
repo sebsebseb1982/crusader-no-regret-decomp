@@ -44,8 +44,11 @@
 //   nor their notice, "ia avancee" (GameConfig::advanced_ai):
 //   the enemies hunt the player (hunt.hpp), "tir en mouvement"
 //   (GameConfig::fire_on_move): the player fires while he walks
-//   (moving_fire.hpp), and "langue" (GameConfig::language): the language of the port's texts, auto (the data's), then the others offered
-//   (language.hpp), in turn, "mises a jour" (GameConfig::check_updates):
+//   (moving_fire.hpp), "voir les passes" (GameConfig::keycard_display): the
+//   keycards owned, by the status bar (status_bar.hpp), and "langue"
+//   (GameConfig::language): the language of the port's texts, auto (the
+//   data's), then the others offered (language.hpp), in turn, "mises a jour"
+//   (GameConfig::check_updates):
 //   the main menu's update notice, and "nouveautes" (GameConfig::
 //   check_news): its news (news_screen.hpp);
 // - "bonus": "minigun" (GameConfig::minigun): the MG-6 minigun sold by
@@ -105,7 +108,8 @@ public:
         // Effects.
         Impact, Blood, Casings, BarrelLeaks, Debris, LaserSight, LaserColour,
         // Game.
-        Autosave, InstantQuickSave, AdvancedAi, FireOnMove, Language, Updates, News, VoxelSilencer, AnalogueMovement,
+        Autosave, InstantQuickSave, AdvancedAi, FireOnMove, Keycards, Language, Updates, News, VoxelSilencer,
+        AnalogueMovement,
         // Bonus.
         Minigun, Railgun, Christmas, RemainsLoot,
         // Last on every page.

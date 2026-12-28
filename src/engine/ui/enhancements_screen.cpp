@@ -93,8 +93,8 @@ constexpr Entry kEffectsEntries[] = {Entry::Impact,     Entry::Blood,      Entry
                                      Entry::BarrelLeaks, Entry::Debris,    Entry::LaserSight,
                                      Entry::LaserColour, Entry::Back};
 constexpr Entry kGameEntries[] = {Entry::Autosave, Entry::InstantQuickSave, Entry::AdvancedAi,
-                                  Entry::FireOnMove, Entry::Language, Entry::Updates,
-                                  Entry::News, Entry::VoxelSilencer, Entry::Back};
+                                  Entry::FireOnMove, Entry::Keycards, Entry::Language,
+                                  Entry::Updates, Entry::News, Entry::VoxelSilencer, Entry::Back};
 constexpr Entry kBonusEntries[] = {Entry::Minigun, Entry::Railgun, Entry::RemainsLoot, Entry::Back};
 // From 24 to 31 December (EnhancementsScreen::set_christmas_option).
 constexpr Entry kBonusEntriesChristmas[] = {Entry::Minigun, Entry::Railgun, Entry::Christmas, Entry::RemainsLoot,
@@ -179,6 +179,7 @@ std::string EnhancementsScreen::option_name(Entry entry) {
     case Entry::InstantQuickSave: return tr("INSTANT QUICK SAVE");
     case Entry::AdvancedAi: return tr("ADVANCED AI");
     case Entry::FireOnMove: return tr("FIRE ON THE MOVE");
+    case Entry::Keycards: return tr("KEYCARD DISPLAY");
     case Entry::Language: return tr("LANGUAGE");
     case Entry::Updates: return tr("UPDATES");
     case Entry::News: return tr("NEWS");
@@ -374,6 +375,9 @@ void EnhancementsScreen::draw(Surface8& screen) const {
         case Entry::FireOnMove:
             on = config_->fire_on_move;
             break;
+        case Entry::Keycards:
+            on = config_->keycard_display;
+            break;
         case Entry::InstantQuickSave:
             on = config_->instant_quick_save;
             break;
@@ -539,6 +543,7 @@ void EnhancementsScreen::activate(int row) {
     case Entry::RemainsLoot: config_->remains_loot = !config_->remains_loot; break;
     case Entry::AdvancedAi: config_->advanced_ai = !config_->advanced_ai; break;
     case Entry::FireOnMove: config_->fire_on_move = !config_->fire_on_move; break;
+    case Entry::Keycards: config_->keycard_display = !config_->keycard_display; break;
     case Entry::Language: {
         // The next language offered, back to the data's after the last.
         const auto choices = language_choices();

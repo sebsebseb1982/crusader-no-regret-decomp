@@ -33,6 +33,7 @@ The changes fall into four groups:
    - [7f. Glass debris](#7f-glass-debris)
    - [7g. Laser sight](#7g-laser-sight)
    - [7h. Scenery debris](#7h-scenery-debris)
+   - [7i. Keycard display](#7i-keycard-display)
 8. [Autosave](#8-autosave)
    - [8b. Language](#8b-language)
 9. [Toggle run](#9-toggle-run)
@@ -131,6 +132,7 @@ The original has nothing like it. This screen gathers every option the port adds
 | INSTANT QUICK SAVE / SAUVEG. DIRECTE | F5 saves and F4 / F6 load at once, without the question before nor the notice after (section 8.7); off by default | `instantquicksave` |
 | ADVANCED AI / IA AVANCEE | Enemies spot the player at once, look for where a shot came from, find their way to him, hunt him where they last saw him, take cover, step aside and kneel between two bursts, fall back when wounded and work as a group (section 9c); off by default | `advancedai` |
 | FIRE ON THE MOVE / TIR EN MOUVEMENT | The Silencer fires while he walks: advancing, retreating, stepping aside; not running (section 9d); off by default | `fireonmove` |
+| KEYCARD DISPLAY / VOIR LES PASSES | A box of the keycards owned, by the status bar (section 7i); off by default | `keycarddisplay` |
 | LANGUAGE / LANGUE | Cycles the language: AUTO → each folder of `languages` → AUTO; a language's game files need a restart (section 8b) | `language` |
 | UPDATES / MISES A JOUR | The main menu's notice of a newer version of the port (section 12c) | `checkupdates` |
 | NEWS / NOUVEAUTES | The main menu's news of the port (section 12c) | `checknews` |
@@ -783,6 +785,19 @@ The catalogue is No Remorse's: it keeps the shapes No Regret took over as they w
 - They only read the world, and use their own numbers, never the game's random generators: the game plays as the original.
 - With the 3D lighting (section 7d), they are lit as what lies on the floor, but give no light, do not glow and do not smoulder as what they come from (their own flames apart, above): the pieces of a lamp are not lamps (they lit a room white long after a fight), those of a robot are not lit as an actor.
 - F12 (the original game) hides them; they keep running unseen.
+
+---
+
+## 7i. Keycard display
+
+**Option:** KEYCARD DISPLAY / VOIR LES PASSES (`keycarddisplay`), GAME page, off by default (No Remorse issue #73).
+**Files:** `src/engine/ui/status_bar.*`
+
+The original never shows which keycards the player owns. With the option, a box like those of the status bar holds one icon per card owned, that of the "picked up" strip, in the card's colour (orange, red, blue or green).
+
+- On a screen wide enough (854 x 480 and up), it is a sixth box, right of the energy box; else it sits above the inventory box.
+- It shows with the status bar, while the player controls the Silencer, once he owns a card. Many cards overlap a little.
+- A saved game keeps the numbers of the cards, not their colours: after a load, each card takes the colour of the card of its number in the current map.
 
 ---
 

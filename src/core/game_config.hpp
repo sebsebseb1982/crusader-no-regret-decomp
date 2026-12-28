@@ -101,6 +101,10 @@ public:
     // while he walks or steps aside, not running, instead of only standing
     // or kneeling still (engine/world/moving_fire.hpp).
     bool fire_on_move = false;
+    // Port addition, written only when set: "keycarddisplay", a box of the
+    // keycards owned by the status bar (engine/ui/status_bar.hpp; No Remorse
+    // issue #73).
+    bool keycard_display = false;
     // Port addition, written only when set: "instantquicksave", the quick save
     // (F5) and the quick loads (F4, F6) act at once, without the question
     // before nor the notice after.
