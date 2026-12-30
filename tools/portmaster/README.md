@@ -70,7 +70,7 @@ Le front-end muOS ne les lit pas dans le port : il affiche les images de son cat
 
 ## Manette
 
-Le jeu lit la manette lui-même (SDL_GameController) : `gptokeyb` n'est pas utilisé (ses touches par défaut doublaient chaque entrée : RT envoyait aussi Fin, qui fait reculer). Select + Start quitte le jeu. `CRUSADER_PAD_DEBUG=1` journalise la manette dans `log.txt`. Les réglages par défaut sont ceux de l'écran « MANETTE » des options, où chaque action se réassigne (écrits dans `data/CRUSADER.CFG`, clés `padmap`, `padaim`, `paddeadzone`) :
+Le jeu lit la manette lui-même (SDL_GameController) : `gptokeyb` ne sert qu'au raccourci de sortie, et se lance sans `-c` (ses touches par défaut doublaient alors chaque entrée : RT envoyait aussi Fin, qui fait reculer). Select + Start quitte le jeu, ainsi que M + Start sur muOS. `CRUSADER_PAD_DEBUG=1` journalise la manette dans `log.txt`. Les réglages par défaut sont ceux de l'écran « MANETTE » des options, où chaque action se réassigne (écrits dans `data/CRUSADER.CFG`, clés `padmap`, `padaim`, `paddeadzone`) :
 
 | Entrée | Action |
 |---|---|

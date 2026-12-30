@@ -263,7 +263,7 @@ In menus, message boxes and screens, some inputs are **fixed**, whatever the bin
 - Directions keep their role (arrows, mouse) and do not send the action bound to them.
 
 ### 2.8 Quitting
-Holding **Select + Start** together quits the game. It is the only way out on handhelds (PortMaster), where `gptokeyb` is not used.
+Holding **Select + Start** together quits the game. On handhelds (PortMaster), the exit hotkey of the system quits it too: **M + Start** on muOS.
 
 ### 2.8b Save names without a keyboard (PortMaster)
 Handhelds have no keyboard to type a save's name, and the original refuses to save under an empty one. With **`--auto-save-names`**, which only the PortMaster launcher (`Crusader No Regret.sh`) passes:
@@ -1347,8 +1347,8 @@ These differences are deliberate or not yet resolved. They are documented in the
 **PortMaster**
 - `Crusader No Regret.sh` launcher, which checks the data and logs to `log.txt`.
 - `port.json` and `gameinfo.xml` metadata.
-- The game reads the controller itself, **without `gptokeyb`**, whose default keys doubled every input.
-- Select + Start quits the game.
+- The game reads the controller itself. `gptokeyb` only gives the exit hotkey: it is started without a mapping file (`-c`), whose default keys doubled every input.
+- Select + Start quits the game, and M + Start on muOS.
 - An update script over MTP for the RG40XX-H.
 
 **Releases and tests**
