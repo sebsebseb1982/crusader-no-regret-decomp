@@ -42,14 +42,11 @@ fi
 
 chmod +x "$GAMEDIR/crusader-no-regret"
 
-# The game reads the controller itself (SDL_GameController, Select + Start quits);
-# gptokeyb only gives the exit hotkey of the system (M + Start on muOS). Never add
-# -c: its default key mapping would double every input. The name it looks for has
-# an argument of the game, or it would also stop the tee writing log.txt.
+# The game reads the controller itself (SDL_GameController; M + Start and Select +
+# Start quit); gptokeyb is not used: its default key mapping would double every input.
 # CRUSADER_PAD_DEBUG=1 logs the controller and its inputs in log.txt.
 # No keyboard to type a save's name: --auto-save-names proposes the date and
 # time, confirmed with A.
-$GPTOKEYB "crusader-no-regret --fullscreen" &
 pm_platform_helper "$GAMEDIR/crusader-no-regret"
 ./crusader-no-regret --fullscreen --auto-save-names data
 
